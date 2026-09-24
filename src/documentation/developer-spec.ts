@@ -1,0 +1,256 @@
+/**
+ * documentation/developer-spec.ts
+ * The machine-readable half of the handoff: a developer JSON specification
+ * (Phase 5, #8), the same document as YAML (#9), and an API-style contract
+ * describing how a gateway would drive the flow (#10).
+ *
+ * #10 is a *specification only* — nothing here talks to a backend.
+ */
+import type { USSDProject } from "../models/types";
+import { optionRoutes, titleOfScreen } from "../core/flow-graph";
+import { logicalIdOf } from "../core/pagination";
+import { docIdOf, type ScreenIds } from "./screen-ids";
+import { buildScreenDoc, type ScreenKind } from "./screen-document";
+
+export interface SpecOption {
+  key: string;
+  label: string;
+  target: string | null;
+}
+
+export interface SpecInput {
+  name: string;
+  type: string;
+  prompt: string;
+  required: boolean;
+  masked: boolean;
+  min?: number;
+  max?: number;
+  maxLength?: number;
+  onSubmit: string | null;
+  errorMessage: string;
+}
+
+export interface SpecScreen {
+  id: string;
+  uuid: string;
+  type: ScreenKind;
+  message: string;
+  lines: string[];
+  options: SpecOption[];
+  input: SpecInput | null;
+  navigation: { back: string | null; home: string | null; exit: boolean };
+  continuationOf?: string;
+}
+
+export interface DeveloperSpec {
+  version: string;
+  service: string;
+  ussdCode: string;
+  generated: string;
+  entryScreen: string;
+  screens: SpecScreen[];
+}
+
+export function buildDeveloperSpec(
+  project: USSDProject,
+  ids: ScreenIds,
+  version: string,
+  generated: string
+): DeveloperSpec {
+  const target = (uuid?: string) => (uuid ? docIdOf(ids, uuid) : null);
+
+  const screens: SpecScreen[] = ids.ordered.map((screen) => {
+    const doc = buildScreenDoc(project, screen, ids);
+    // A page's parent is the screen it was rendered from. Reading the previous
+    // array slot only worked while pages were stored inline; the page id now
+    // carries its origin, so ask it.
+    const parent = screen.isContinuation
+      ? project.screens.find((s) => s.id === logicalIdOf(screen.id))
+      : undefined;
+
+    return {
+      id: doc.docId,
+      uuid: screen.id,
+      type: doc.kind,
+      message: doc.message,
+      lines: doc.lines,
+      options: optionRoutes(screen).map((r) => ({
+        key: String(r.number),
+        label: r.label,
+        target: target(r.target),
+      })),
+      input: doc.input
+        ? {
+            name: doc.input.name,
+            type: doc.input.type,
+            prompt: doc.input.label,
+            required: doc.input.required,
+            masked: doc.input.masked,
+            min: doc.input.min,
+            max: doc.input.max,
+            maxLength: doc.input.maxLength,
+            onSubmit: target(screen.onSubmit),
+            errorMessage: doc.input.errorMessage,
+          }
+        : null,
+      navigation: {
+        back: target(screen.navigation?.back),
+        home: target(screen.navigation?.home),
+        exit: screen.navigation?.exit !== false,
+      },
+      ...(parent ? { continuationOf: docIdOf(ids, parent.id) } : {}),
+    };
+  });
+
+  const entry = project.screens.find((s) => !s.isContinuation);
+
+  return {
+    version,
+    service: project.title.trim() || "USSD Service",
+    ussdCode: project.settings.ussdCode ?? "*805#",
+    generated,
+    entryScreen: entry ? docIdOf(ids, entry.id) : "—",
+    screens,
+  };
+}
+
+/* ------------------------------- YAML ------------------------------- */
+
+function yamlScalar(value: string | number | boolean): string {
+  if (typeof value !== "string") return String(value);
+  if (value === "") return '""';
+  // Quote anything YAML would otherwise reinterpret.
+  if (/^[\s]|[\s]$|[:#\-?*&!|>%@`{}[\],]|^(yes|no|true|false|null|~)$/i.test(value) || /^\d/.test(value)) {
+    return '"' + value.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+  }
+  return value;
+}
+
+/** Minimal YAML emitter for plain JSON-shaped data (no anchors or tags). */
+export function toYaml(value: unknown, indent = 0): string {
+  const pad = "  ".repeat(indent);
+
+  if (value === null || value === undefined) return "null";
+  if (typeof value !== "object") return yamlScalar(value as string | number | boolean);
+
+  if (Array.isArray(value)) {
+    if (!value.length) return "[]";
+    return value
+      .map((item) => {
+        if (item && typeof item === "object") {
+          const block = toYaml(item, indent + 1);
+          return pad + "- " + block.slice((indent + 1) * 2);
+        }
+        return pad + "- " + toYaml(item, 0);
+      })
+      .join("\n");
+  }
+
+  const entries = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined);
+  if (!entries.length) return "{}";
+  return entries
+    .map(([key, v]) => {
+      if (v && typeof v === "object" && (!Array.isArray(v) || v.length)) {
+        return pad + key + ":\n" + toYaml(v, indent + 1);
+      }
+      return pad + key + ": " + toYaml(v, 0);
+    })
+    .join("\n");
+}
+
+export function specToYaml(spec: DeveloperSpec): string {
+  return "# USSD service specification — generated by USSD Studio\n" + toYaml(spec) + "\n";
+}
+
+/* ---------------------------- API contract ---------------------------- */
+
+/**
+ * A gateway-shaped request/response contract for the flow (#10). Written as
+ * Markdown so it drops straight into a repository README.
+ */
+export function buildApiSpec(project: USSDProject, spec: DeveloperSpec): string {
+  const lines: string[] = [];
+  lines.push("# " + spec.service + " — USSD API contract");
+  lines.push("");
+  lines.push(`Service code: \`${spec.ussdCode}\`  ·  Spec version: ${spec.version}  ·  Generated: ${spec.generated}`);
+  lines.push("");
+  lines.push("> Specification only. No gateway integration is implied by this document.");
+  lines.push("");
+  lines.push("## Session endpoint");
+  lines.push("");
+  lines.push("```http");
+  lines.push("POST /ussd/session");
+  lines.push("```");
+  lines.push("");
+  lines.push("Request:");
+  lines.push("");
+  lines.push("```json");
+  lines.push(
+    JSON.stringify({ sessionId: "string", msisdn: "251912345678", input: "1", screen: spec.entryScreen }, null, 2)
+  );
+  lines.push("```");
+  lines.push("");
+  lines.push("Response:");
+  lines.push("");
+  lines.push("```json");
+  lines.push(
+    JSON.stringify(
+      { screen: "USSD-002", message: "Enter phone number:", type: "input", continue: true },
+      null,
+      2
+    )
+  );
+  lines.push("```");
+  lines.push("");
+  lines.push("Set `continue: false` to end the session (the caller sees a final message).");
+  lines.push("");
+  lines.push("## Screen contract");
+  lines.push("");
+  lines.push("| Screen | Type | Accepts | Routes to |");
+  lines.push("| --- | --- | --- | --- |");
+  for (const screen of spec.screens) {
+    const accepts = screen.options.length
+      ? screen.options.map((o) => "`" + o.key + "`").join(", ")
+      : screen.input
+        ? "`<" + screen.input.name + ">`"
+        : "—";
+    const routes = screen.options.length
+      ? screen.options.map((o) => o.target ?? "end").join(", ")
+      : (screen.input?.onSubmit ?? "end");
+    lines.push(
+      `| ${screen.id} — ${screen.message} | ${screen.type} | ${accepts} | ${routes} |`
+    );
+  }
+  lines.push("");
+  lines.push("## Reserved inputs");
+  lines.push("");
+  lines.push("| Input | Meaning |");
+  lines.push("| --- | --- |");
+  lines.push("| `*` | Back to the previous screen |");
+  lines.push("| `**` | Back to " + spec.entryScreen + " |");
+  lines.push("| `0`, `00` | End the session |");
+  lines.push("");
+
+  const inputs = spec.screens.filter((s) => s.input);
+  if (inputs.length) {
+    lines.push("## Fields");
+    lines.push("");
+    for (const screen of inputs) {
+      const f = screen.input!;
+      lines.push(`### \`${f.name}\` (${screen.id})`);
+      lines.push("");
+      lines.push(`- Type: ${f.type}${f.masked ? " (masked)" : ""}`);
+      lines.push(`- Required: ${f.required ? "yes" : "no"}`);
+      if (f.min !== undefined) lines.push(`- Minimum: ${f.min}`);
+      if (f.max !== undefined) lines.push(`- Maximum: ${f.max}`);
+      if (f.maxLength !== undefined) lines.push(`- Max length: ${f.maxLength}`);
+      lines.push(`- On failure: ${f.errorMessage}`);
+      lines.push("");
+    }
+  }
+
+  const entry = project.screens.find((s) => !s.isContinuation);
+  if (entry) lines.push("Entry screen: " + spec.entryScreen + " — " + titleOfScreen(entry) + ".");
+  return lines.join("\n");
+}
