@@ -10,7 +10,6 @@ import {
   cloneProject,
   createDefaultProject,
   createDefaultScreen,
-  nextProjectTitle,
   normalizeProject,
 } from "../src/models/types";
 import { paginateScreen, paginationContext, renderedPagesOf } from "../src/core/pagination";
@@ -27,7 +26,6 @@ import { buildDocument } from "../src/documentation/document-engine";
 import { toYaml } from "../src/documentation/developer-spec";
 import { testsCsv } from "../src/documentation/csv";
 import { fullSpecHtml } from "../src/export/spec-html";
-import { slugify } from "../src/export/download";
 import { emptyKeypad, keyFromKeyboard, pressClear, pressKey } from "../src/core/keypad";
 import { applyConnection, readConnection } from "../src/components/flow-connect";
 import type { TestCase } from "../src/models/types";
@@ -48,8 +46,20 @@ function check(cond: boolean, name: string): void {
 
 console.log("— character-count —");
 const s1 = createDefaultScreen(0);
-check(titleLineCount(s1) === 1, "default screen title = 1 line");
-check(screenCapacity(s1) === 9, "default screen capacity = 9");
+check(s1.lines.length === 1 && titleOf(s1) === "", "default screen starts blank");
+check(titleLineCount(s1) === 0, "blank title takes no rows");
+check(screenCapacity(s1) === 10, "blank screen capacity = 10");
+
+// New screens start blank, so checks that need a full menu build one.
+const nineItemScreen = (start: number) => ({
+  ...createDefaultScreen(start),
+  lines: [
+    { type: "title" as const, text: "Main Menu" },
+    ...["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"].map(
+      (text) => ({ type: "item" as const, text })
+    ),
+  ],
+});
 
 const longTitle = createDefaultScreen(1);
 longTitle.lines = [
@@ -81,11 +91,10 @@ const fits = {
 let pages = paginateScreen(fits, ctxEn);
 check(pages.length === 1, "screen within every limit → 1 page");
 check(itemsOnPages(pages) === 3, "all items preserved when it fits");
-// The stock demo screen lists 10 options, which is over the 8-item capacity,
-// so the engine is expected to split it.
+// Nine options is over the 8-item capacity, so the engine is expected to split it.
 check(
-  paginateScreen(s1, ctxEn).length === 2,
-  "the 10-item default screen splits at the 8-item capacity"
+  paginateScreen(nineItemScreen(0), ctxEn).length === 2,
+  "a 9-item screen splits at the 8-item capacity"
 );
 
 pages = paginateScreen(longTitle, ctxEn);
@@ -142,7 +151,7 @@ check(
 check(amPages.every((p) => p.encoding === "UCS-2"), "Amharic pages report UCS-2");
 
 console.log("— editing a long screen (pages stay derived) —");
-useProjectStore.getState().loadProject({ ...createDefaultProject(), screens: [createDefaultScreen(0)] });
+useProjectStore.getState().loadProject({ ...createDefaultProject(), screens: [nineItemScreen(0)] });
 useProjectStore.getState().selectScreen(useProjectStore.getState().project.screens[0].id);
 const authoredItems = () =>
   useProjectStore
@@ -382,6 +391,7 @@ check(simTimeout.status === "timeout", "expireSession → timeout");
 const simSeq = runSequence(fp, ["0", "100"]);
 check(simSeq.currentScreenId === "screen-confirm", "runSequence replays a script");
 const term = createDefaultProject();
+term.screens = [nineItemScreen(0)];
 const simTerm = stepSimulation(term, startSimulation(term), { kind: "input", value: "0" });
 check(simTerm.status === "success", "terminal option completes the session");
 
@@ -535,38 +545,8 @@ check(runTestCase(fp, tcFail).passed === false, "wrong expectation fails");
 const suite = runTestSuite(fp, [tcPass, tcNeg, tcFail]);
 check(suite.total === 3 && suite.passed === 2 && suite.failed === 1, "suite 2/3 passed");
 
-console.log("— new project naming —");
-check(nextProjectTitle([]) === "USSD Flow Demo", "the first project keeps the plain name");
-check(
-  nextProjectTitle(["USSD Flow Demo"]) === "USSD Flow Demo 2",
-  "a second project is numbered 2 (" + nextProjectTitle(["USSD Flow Demo"]) + ")"
-);
-check(
-  nextProjectTitle(["USSD Flow Demo", "USSD Flow Demo 2"]) === "USSD Flow Demo 3",
-  "numbering continues past the ones in use"
-);
-check(
-  nextProjectTitle(["USSD Flow Demo", "USSD Flow Demo 3"]) === "USSD Flow Demo 2",
-  "a freed number is reused before allocating a new one"
-);
-check(
-  nextProjectTitle(["  ussd flow demo  "]) === "USSD Flow Demo 2",
-  "matching ignores case and surrounding spaces"
-);
-check(
-  nextProjectTitle(["M-PESA"], "M-PESA") === "M-PESA 2",
-  "any base name can be numbered"
-);
-check(
-  nextProjectTitle(["Something else"]) === "USSD Flow Demo",
-  "unrelated titles do not push the number up"
-);
-{
-  // Distinct titles are what keep exported files from overwriting each other.
-  const a = slugify(nextProjectTitle([]));
-  const b = slugify(nextProjectTitle(["USSD Flow Demo"]));
-  check(a !== b, "numbered projects produce different export file names (" + a + " vs " + b + ")");
-}
+console.log("— new project —");
+check(createDefaultProject().title === "", "new projects start untitled");
 
 console.log("— handset display lines —");
 {
@@ -813,7 +793,7 @@ check(!!scr && titleOf(scr) === "Hello Menu", "title updated on current screen")
 
 useProjectStore.getState().undo();
 scr = selectCurrentScreen(useProjectStore.getState());
-check(!!scr && titleOf(scr) === "Welcome to USSD Demo Title", "undo restores previous title");
+check(!!scr && titleOf(scr) === "", "undo restores previous title");
 useProjectStore.getState().redo();
 scr = selectCurrentScreen(useProjectStore.getState());
 check(!!scr && titleOf(scr) === "Hello Menu", "redo reapplies title");

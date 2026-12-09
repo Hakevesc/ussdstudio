@@ -214,22 +214,12 @@ export function createDefaultScreen(start: number): USScreen {
     start,
     actions: { cancel: "Cancel", send: "Send" },
     input: { type: "none", prompt: "" },
-    lines: [
-      { type: "title", text: "Welcome to USSD Demo Title" },
-      { type: "item", text: "Besh" },
-      { type: "item", text: "Tele Mins" },
-      { type: "item", text: "Internet" },
-      { type: "item", text: "TikTok/Combo" },
-      { type: "item", text: "Voice + Internet" },
-      { type: "item", text: "Credit Service" },
-      { type: "item", text: "M-PESA(20% Bonus)" },
-      { type: "item", text: "VAS" },
-      { type: "item", text: "Other Services" },
-    ],
+    // Blank on purpose: new screens and projects start empty, not with demo content.
+    lines: [{ type: "title", text: "" }],
   };
 }
 
-export function createDefaultProject(title = DEFAULT_PROJECT_TITLE): USSDProject {
+export function createDefaultProject(title = ""): USSDProject {
   return {
     id: newId(),
     version: PROJECT_FORMAT_VERSION,
@@ -249,30 +239,6 @@ export function createDefaultProject(title = DEFAULT_PROJECT_TITLE): USSDProject
     },
     updatedAt: new Date().toISOString(),
   };
-}
-
-export const DEFAULT_PROJECT_TITLE = "USSD Flow Demo";
-
-/**
- * Picks a project title that is not already taken, numbering duplicates:
- * "USSD Flow Demo", "USSD Flow Demo 2", "USSD Flow Demo 3", …
- *
- * Titles drive export file names, so without this every new project would
- * download over the last one's files.
- */
-export function nextProjectTitle(
-  existing: Iterable<string>,
-  base = DEFAULT_PROJECT_TITLE
-): string {
-  const taken = new Set<string>();
-  for (const title of existing) taken.add(title.trim().toLowerCase());
-  if (!taken.has(base.toLowerCase())) return base;
-  // Start at 2 so the first duplicate reads "… 2", and skip numbers in use.
-  for (let n = 2; n < 10000; n++) {
-    const candidate = base + " " + n;
-    if (!taken.has(candidate.toLowerCase())) return candidate;
-  }
-  return base + " " + Date.now();
 }
 
 export function cloneProject(p: USSDProject): USSDProject {

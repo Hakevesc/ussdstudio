@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import type React from "react";
 import type { USSDProject } from "../models/types";
-import { nextProjectTitle, normalizeProject } from "../models/types";
+import { normalizeProject } from "../models/types";
 import { EXPORT_MENU, exportCurrentProject, type ExportFormat } from "../export";
 import { downloadBlob, slugify } from "../export/download";
 import { listProjects, saveProject } from "../storage/project-storage";
@@ -110,15 +110,9 @@ export function HeaderBar() {
   const statusText =
     saveState === "saving" ? "Saving…" : saveState === "dirty" ? "Unsaved changes" : "Saved";
 
-  /**
-   * Numbers each new project off the saved list, so two projects never share
-   * a name — and therefore never overwrite each other's export files.
-   */
-  const doNew = async () => {
-    const saved = await listProjects();
-    const taken = saved.map((p) => p.title);
-    taken.push(useProjectStore.getState().project.title);
-    newProject(nextProjectTitle(taken));
+  /** New projects start untitled; the user names them in the Slide title field. */
+  const doNew = () => {
+    newProject("");
     void refreshList();
   };
 
