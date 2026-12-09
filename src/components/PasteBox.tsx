@@ -1,7 +1,7 @@
 /**
  * components/PasteBox.tsx
- * "Paste list choices" — one per line, with the same 50-char/25-item limits
- * as the prototype. In normal mode pasted items are appended to the current
+ * "Paste list choices" — one per line, at most 25 items, each no longer than
+ * the project's Choice length setting. In normal mode pasted items are appended to the current
  * screen; in content mode they replace the current screen's items.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -10,7 +10,6 @@ import { titleOf } from "../core/character-count";
 import { selectCurrentScreen, useProjectStore } from "../store/useProjectStore";
 import { PlusIcon, XIcon } from "./icons";
 
-const MAXLEN = 50;
 const MAXITEMS = 25;
 
 function parseChoices(src: string): string[] {
@@ -26,6 +25,7 @@ export function PasteBox() {
   const replaceItems = useProjectStore((s) => s.replaceItems);
   const currentScreenId = useProjectStore((s) => s.currentScreenId);
   const current = useProjectStore(selectCurrentScreen);
+  const maxLen = useProjectStore((s) => s.project.settings.maxChoiceLength);
 
   const [text, setText] = useState("");
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -45,8 +45,8 @@ export function PasteBox() {
   let err = "";
   if (has) {
     if (choices.length > MAXITEMS) err = "Too many choices (max " + MAXITEMS + ").";
-    else if (choices.some((l) => l.length > MAXLEN))
-      err = "Each choice max " + MAXLEN + " characters.";
+    else if (choices.some((l) => l.length > maxLen))
+      err = "Each choice max " + maxLen + " characters (change Choice length in Settings).";
   }
 
   const verb = mode === "content" ? "Update" : "Add";

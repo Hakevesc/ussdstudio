@@ -4,7 +4,7 @@
  * USSD access code and the screen character limit.
  */
 import type { Ratio, USSDEncoding } from "../models/types";
-import { ROW_OPTIONS } from "../models/types";
+import { DEFAULT_MAX_CHOICE_LENGTH, ROW_OPTIONS } from "../models/types";
 import { selectCurrentScreen, useProjectStore } from "../store/useProjectStore";
 
 export function SettingsPanel() {
@@ -16,6 +16,7 @@ export function SettingsPanel() {
   const setUssdCode = useProjectStore((s) => s.setUssdCode);
   const setSpecVersion = useProjectStore((s) => s.setSpecVersion);
   const setMaxMenuItems = useProjectStore((s) => s.setMaxMenuItems);
+  const setMaxChoiceLength = useProjectStore((s) => s.setMaxChoiceLength);
   const setActiveLanguage = useProjectStore((s) => s.setActiveLanguage);
   const setLanguageConfig = useProjectStore((s) => s.setLanguageConfig);
   const setPaginationOption = useProjectStore((s) => s.setPaginationOption);
@@ -84,6 +85,18 @@ export function SettingsPanel() {
           className="opt-input"
           value={!settings.ussdCode || settings.ussdCode === "*805#" ? "*777#" : settings.ussdCode}
           onChange={(e) => setUssdCode(e.target.value)}
+        />
+      </div>
+
+      <div className="optRow">
+        <span className="optLbl">Choice length</span>
+        <input
+          className="opt-input"
+          type="number"
+          min={1}
+          title="Most characters allowed in one pasted list choice"
+          value={settings.maxChoiceLength}
+          onChange={(e) => setMaxChoiceLength(Number(e.target.value) || DEFAULT_MAX_CHOICE_LENGTH)}
         />
       </div>
 

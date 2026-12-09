@@ -77,6 +77,7 @@ export interface PaginationOptions {
 }
 
 export const DEFAULT_MAX_MENU_ITEMS = 8;
+export const DEFAULT_MAX_CHOICE_LENGTH = 50;
 
 export const DEFAULT_LANGUAGES: USSDLanguageConfig[] = [
   { code: "en", label: "English", encoding: "GSM-7", maxCharacters: 182 },
@@ -170,6 +171,8 @@ export interface ProjectSettings {
   specVersion?: string;
   /** Maximum content items on one page, before navigation rows. */
   maxMenuItems: number;
+  /** Longest text allowed for one pasted list choice. */
+  maxChoiceLength: number;
   /** Every language this flow is rendered in. Never empty. */
   languages: USSDLanguageConfig[];
   /** Code of the language the editor is currently showing. */
@@ -233,6 +236,7 @@ export function createDefaultProject(title = ""): USSDProject {
       screenCharLimit: 182,
       specVersion: "1.0",
       maxMenuItems: DEFAULT_MAX_MENU_ITEMS,
+      maxChoiceLength: DEFAULT_MAX_CHOICE_LENGTH,
       languages: DEFAULT_LANGUAGES.map((l) => ({ ...l })),
       activeLanguage: "en",
       pagination: { ...DEFAULT_PAGINATION },
@@ -310,6 +314,7 @@ function normalizeSettings(raw: unknown): ProjectSettings {
     screenCharLimit: active.maxCharacters,
     specVersion: typeof s.specVersion === "string" && s.specVersion ? s.specVersion : "1.0",
     maxMenuItems: posInt(s.maxMenuItems, DEFAULT_MAX_MENU_ITEMS),
+    maxChoiceLength: posInt(s.maxChoiceLength, DEFAULT_MAX_CHOICE_LENGTH),
     languages,
     activeLanguage,
     pagination,

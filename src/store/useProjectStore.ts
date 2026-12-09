@@ -119,6 +119,7 @@ interface ProjectState {
   setScreenCharLimit: (n: number) => void;
   /** Project-wide menu capacity — content items per page, before nav rows. */
   setMaxMenuItems: (n: number) => void;
+  setMaxChoiceLength: (n: number) => void;
   /** Which language the editor renders in. */
   setActiveLanguage: (code: string) => void;
   /** Patch one language's encoding / character limit / capacity override. */
@@ -627,6 +628,18 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       set((st) =>
         setProjectDirty(
           { project: { ...st.project, settings: { ...st.project.settings, maxMenuItems: v } } },
+          before
+        )
+      );
+    },
+
+    setMaxChoiceLength: (n) => {
+      const before = get().project;
+      const v = Math.round(n);
+      if (!(v > 0) || v === before.settings.maxChoiceLength) return;
+      set((st) =>
+        setProjectDirty(
+          { project: { ...st.project, settings: { ...st.project.settings, maxChoiceLength: v } } },
           before
         )
       );
