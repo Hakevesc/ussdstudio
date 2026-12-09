@@ -773,8 +773,9 @@ body{display:flex;height:100vh;overflow:hidden;background:var(--bg);color:var(--
 .ussd .cursor{width:2.5px;height:calc(22px * var(--pscale));background:#007aff;flex-shrink:0;
   animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:0}}
-.ussd .actions{display:flex;align-items:center;justify-content:space-around;
-  padding:calc(4px * var(--pscale)) calc(16px * var(--pscale)) calc(4px * var(--pscale));
+/* Cancel sits flush left and Send flush right, lined up with the input line's ends. */
+.ussd .actions{display:flex;align-items:center;justify-content:space-between;
+  padding:calc(4px * var(--pscale)) 0;
   flex-shrink:0;font-size:calc(18px * var(--pscale));font-weight:800;color:#111}
 .ussd .actions .action-label{outline:none;cursor:text}
 .ussd .actions .action-label:focus{box-shadow:0 0 0 2px rgba(254,53,61,.35);border-radius:3px}
