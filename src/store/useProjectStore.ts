@@ -25,6 +25,7 @@ import type {
 import { clampRows, cloneProject, createDefaultProject, createDefaultScreen, newId } from "../models/types";
 import { isFooterLine, titleOf } from "../core/character-count";
 import { preserveTargets } from "../core/flow-graph";
+import { presetById } from "../core/input-presets";
 import { logicalIdOf, renderedPagesOf, type RenderedPage } from "../core/pagination";
 import { pageCountOf } from "../core/geometry";
 
@@ -108,8 +109,14 @@ interface ProjectState {
 
   setLineTarget: (screenId: string, index: number, target: string | undefined) => void;
   setOnSubmit: (screenId: string, target: string | undefined) => void;
+  /** Screen a rejected entry goes to (the sad path of an input screen). */
+  setOnInvalid: (screenId: string, target: string | undefined) => void;
   setNavigation: (screenId: string, patch: Partial<USSDNavigation>) => void;
   createScreenFromOption: (screenId: string, index: number) => void;
+  /** Add a blank screen and make it the Send target of an input screen. */
+  createScreenFromSubmit: (screenId: string) => void;
+  /** Replace an input's settings with a question preset's; keeps a typed prompt. */
+  applyInputPreset: (screenId: string, presetId: string) => void;
   selectLine: (screenId: string, index: number) => void;
   clearSelection: () => void;
 
@@ -130,7 +137,20 @@ interface ProjectState {
   /** Length/format rules on an input (Phase 4.1 §13). */
   setInputRules: (
     screenId: string,
-    patch: Partial<Pick<USSDInput, "required" | "minLength" | "maxLength" | "pattern">>
+    patch: Partial<
+      Pick<
+        USSDInput,
+        | "required"
+        | "minLength"
+        | "maxLength"
+        | "pattern"
+        | "errorMessage"
+        | "matchScreen"
+        | "validValues"
+        | "invalidValues"
+        | "onlyValid"
+      >
+    >
   ) => void;
 
   addTestCase: (t: Omit<TestCase, "id">) => void;
@@ -500,6 +520,19 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       });
     },
 
+    setOnInvalid: (screenId, target) => {
+      const before = get().project;
+      const idx = indexOfScreen(before, screenId);
+      if (idx < 0) return;
+      set((st) => {
+        const project = cloneProject(st.project);
+        const val = target || undefined;
+        if ((st.project.screens[idx].onInvalid ?? undefined) === val) return {};
+        project.screens[idx].onInvalid = val;
+        return setProjectDirty({ project }, before);
+      });
+    },
+
     setNavigation: (screenId, patch) => {
       const before = get().project;
       const idx = indexOfScreen(before, screenId);
@@ -549,6 +582,48 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           redoStack: [],
           saveState: "dirty" as SaveState,
         };
+      });
+    },
+
+    createScreenFromSubmit: (screenId) => {
+      const before = get().project;
+      const idx = indexOfScreen(before, screenId);
+      if (idx < 0) return;
+      set((st) => {
+        const project = cloneProject(st.project);
+        const ns = createDefaultScreen(0);
+        project.screens[idx].onSubmit = ns.id;
+        project.screens.push(ns);
+        return {
+          project,
+          currentScreenId: ns.id,
+          gridPage: pageCountOf(project) - 1,
+          stickScroll: true,
+          selectedLine: null,
+          undoStack: pushHistory(before),
+          redoStack: [],
+          saveState: "dirty" as SaveState,
+        };
+      });
+    },
+
+    applyInputPreset: (screenId, presetId) => {
+      const preset = presetById(presetId);
+      if (!preset) return;
+      const before = get().project;
+      const idx = indexOfScreen(before, screenId);
+      if (idx < 0) return;
+      set((st) => {
+        const project = cloneProject(st.project);
+        const cur = project.screens[idx].input;
+        project.screens[idx].input = {
+          ...preset.input,
+          prompt: cur.prompt || preset.prompt,
+          preset: preset.id,
+          // Only a confirmation keeps pointing at the entry it repeats.
+          matchScreen: preset.id === "confirm-pin" ? cur.matchScreen : undefined,
+        };
+        return setProjectDirty({ project }, before);
       });
     },
 

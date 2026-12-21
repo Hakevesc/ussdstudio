@@ -4,12 +4,18 @@
  * project list, and the autosave status indicator.
  */
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type React from "react";
 import type { USSDProject } from "../models/types";
 import { normalizeProject } from "../models/types";
 import { EXPORT_MENU, exportCurrentProject, type ExportFormat } from "../export";
 import { downloadBlob, slugify } from "../export/download";
 import { listProjects, saveProject } from "../storage/project-storage";
+import { shareLinkFor } from "../storage/share-link";
+import { readPptxSlides } from "../import/pptx-reader";
+import { journeyFromSlides } from "../import/pptx-journey";
+import { TEMPLATES, projectFromTemplate } from "../templates";
+import { ImportReview } from "./ImportReview";
 import { type ViewMode, useProjectStore } from "../store/useProjectStore";
 import {
   CheckIcon,
@@ -18,8 +24,10 @@ import {
   ClockIcon,
   DownloadIcon,
   FilePlusIcon,
+  FileTextIcon,
   FolderOpenIcon,
   GitBranchIcon,
+  LinkIcon,
   LayoutGridIcon,
   MoonIcon,
   PlayIcon,
@@ -130,6 +138,44 @@ export function HeaderBar() {
     );
   };
 
+  const [linkCopied, setLinkCopied] = useState(false);
+  const doCopyShareLink = async () => {
+    const url = await shareLinkFor(useProjectStore.getState().project);
+    try {
+      await navigator.clipboard.writeText(url);
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2500);
+    } catch {
+      // Clipboard access can be refused; let the user copy it by hand instead.
+      prompt("Copy this link to share the project:", url);
+    }
+  };
+
+  const pptRef = useRef<HTMLInputElement>(null);
+  const [openTemplates, setOpenTemplates] = useState(false);
+  const [review, setReview] = useState<{ project: USSDProject; source: string } | null>(null);
+
+  /** Opens a project as the current one and saves it, so it is in the saved list at once. */
+  const openAsNew = async (p: USSDProject) => {
+    await saveProject(p);
+    loadProject(p);
+    void refreshList();
+  };
+
+  const onImportPptx = async (file: File) => {
+    try {
+      const project = journeyFromSlides(await readPptxSlides(file));
+      if (!project.screens.length) {
+        alert("No USSD screens were found in that deck. Screens need numbered options (1. …) or an answer line (____).");
+        return;
+      }
+      setReview({ project, source: file.name });
+    } catch (err) {
+      console.error(err);
+      alert("Could not read that file. Is it a PowerPoint (.pptx) deck?");
+    }
+  };
+
   const onImportFile = async (file: File) => {
     try {
       const text = await file.text();
@@ -181,6 +227,38 @@ export function HeaderBar() {
                 <FilePlusIcon size={14} />
                 New
               </button>
+
+              <div
+                className="file-submenu-wrap"
+                onMouseEnter={() => setOpenTemplates(true)}
+                onMouseLeave={() => setOpenTemplates(false)}
+              >
+                <button className={"file-dropdown-item has-submenu" + (openTemplates ? " active" : "")}>
+                  <LayoutGridIcon size={14} />
+                  New from template
+                  <span className="submenu-arrow">›</span>
+                </button>
+                {openTemplates && (
+                  <div className="file-submenu-flyout">
+                    {TEMPLATES.map((t) => (
+                      <button
+                        key={t.id}
+                        className="file-dropdown-item template-item"
+                        title={t.description}
+                        onClick={() => {
+                          setFileMenuOpen(false);
+                          setOpenTemplates(false);
+                          const p = projectFromTemplate(t.id);
+                          if (p) void openAsNew(p);
+                        }}
+                      >
+                        <span>{t.name}</span>
+                        <small>{t.description}</small>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               <div
                 className="file-submenu-wrap"
@@ -254,6 +332,30 @@ export function HeaderBar() {
                 <UploadIcon size={14} />
                 Import
               </button>
+              <button
+                className="file-dropdown-item"
+                title="Turn a PowerPoint USSD journey into a project"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  setOpenSavedSubmenu(false);
+                  pptRef.current?.click();
+                }}
+              >
+                <FileTextIcon size={14} />
+                Import PowerPoint journey
+              </button>
+              <button
+                className="file-dropdown-item"
+                title="Copy a link that opens a copy of this project"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  setOpenSavedSubmenu(false);
+                  void doCopyShareLink();
+                }}
+              >
+                <LinkIcon size={14} />
+                Copy share link
+              </button>
             </div>
           )}
         </div>
@@ -289,6 +391,17 @@ export function HeaderBar() {
         </div>
 
         <input
+          ref={pptRef}
+          type="file"
+          accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+          style={{ display: "none" }}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void onImportPptx(f);
+            e.target.value = "";
+          }}
+        />
+        <input
           ref={fileRef}
           type="file"
           accept=".json,application/json"
@@ -315,7 +428,7 @@ export function HeaderBar() {
         <span className={"status " + saveState}>
           {saveState === "saved" && <CheckIcon size={13} />}
           {saveState === "saving" && <ClockIcon size={13} />}
-          {statusText}
+          {linkCopied ? "Link copied" : statusText}
         </span>
       </div>
 
@@ -360,6 +473,19 @@ export function HeaderBar() {
           ))}
         </div>
       </div>
+      {review &&
+        createPortal(
+          <ImportReview
+            project={review.project}
+            source={review.source}
+            onCancel={() => setReview(null)}
+            onConfirm={(p) => {
+              setReview(null);
+              void openAsNew(p);
+            }}
+          />,
+          document.body
+        )}
     </div>
   );
 }

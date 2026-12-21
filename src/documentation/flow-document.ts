@@ -213,6 +213,9 @@ export function buildFlowDoc(project: USSDProject, ids: ScreenIds): FlowDoc {
     if (s.onSubmit && known.has(s.onSubmit)) {
       links.push({ from: s.id, to: s.onSubmit, label: "submit", kind: "submit" });
     }
+    if (s.onInvalid && known.has(s.onInvalid)) {
+      links.push({ from: s.id, to: s.onInvalid, label: "invalid", kind: "submit" });
+    }
   }
 
   return {

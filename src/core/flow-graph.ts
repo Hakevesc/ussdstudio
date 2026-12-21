@@ -55,6 +55,7 @@ export function outboundEdges(project: USSDProject): FlowEdge[] {
       if (r.target) edges.push({ from: s.id, to: r.target, kind: "option" });
     }
     if (s.onSubmit) edges.push({ from: s.id, to: s.onSubmit, kind: "submit" });
+    if (s.onInvalid) edges.push({ from: s.id, to: s.onInvalid, kind: "submit" });
     if (s.navigation?.back) edges.push({ from: s.id, to: s.navigation.back, kind: "submit" });
     if (s.navigation?.home) edges.push({ from: s.id, to: s.navigation.home, kind: "submit" });
   }

@@ -21,10 +21,45 @@ import { runTestCase, runTestSuite, type TestSuiteResult } from "../core/test-en
 import { renderedProject } from "../core/pagination";
 import { useProjectStore } from "../store/useProjectStore";
 import { displayLines } from "../core/ussd-engine";
+import { presetById } from "../core/input-presets";
 import { useReplyKeys } from "./use-reply-keys";
 import { PhoneClassic } from "./PhoneClassic";
 import { PhoneSmart } from "./PhoneSmart";
 import { PhoneScreen } from "./PhoneScreen";
+
+/**
+ * One-tap answers for an input screen: the screen's own test data, or its
+ * question preset's examples when it has none. Valid ones walk the happy path,
+ * invalid ones the sad path.
+ */
+function TestEntries({ screen, onPick }: { screen: USScreen; onPick: (value: string) => void }) {
+  const samples = presetById(screen.input.preset)?.samples;
+  const valid = screen.input.validValues ?? samples?.valid ?? [];
+  const invalid = screen.input.invalidValues ?? samples?.invalid ?? [];
+  if (!valid.length && !invalid.length) return null;
+  const own = !!(screen.input.validValues || screen.input.invalidValues);
+  return (
+    <div className="sim-tests">
+      <p className="sim-tests-title">
+        Test with {own ? "" : <em>(examples — add your own under Test data)</em>}
+      </p>
+      <div className="sim-test-chips">
+        {valid.map((v) => (
+          <button key={"v" + v} className="sim-test ok" title="Should be accepted" onClick={() => onPick(v)}>
+            <CheckCircleIcon size={13} />
+            {v}
+          </button>
+        ))}
+        {invalid.map((v) => (
+          <button key={"i" + v} className="sim-test bad" title="Should be rejected" onClick={() => onPick(v)}>
+            <XCircleIcon size={13} />
+            {v}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 interface PhoneMinimalProps {
   screen: USScreen;
@@ -395,6 +430,9 @@ export function Simulator() {
                   <AlertTriangleIcon size={14} />
                   {session.lastError}
                 </div>
+              )}
+              {current.input.type !== "none" && (
+                <TestEntries screen={current} onPick={(value) => act({ kind: "input", value })} />
               )}
               {style === "modern" && (
                 <div className="sim-options">

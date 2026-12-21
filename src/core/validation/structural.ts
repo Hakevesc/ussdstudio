@@ -117,11 +117,12 @@ export function structuralRules(project: USSDProject): ValidationFinding[] {
         message: `Screen “${titleOfScreen(s)}” has options but no targets — it is a dead end.`,
       });
     } else if (s.input.type !== "none" && !s.onSubmit) {
+      // Ending on an input (a final PIN, say) is legitimate, so this is a note.
       out.push({
-        severity: "warning",
+        severity: "info",
         rule: "dead-end",
         screenId: s.id,
-        message: `Input screen “${titleOfScreen(s)}” has no next action after Send.`,
+        message: `Input screen “${titleOfScreen(s)}” ends the session after Send — link a next screen to continue.`,
       });
     }
   }

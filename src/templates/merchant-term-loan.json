@@ -1,0 +1,893 @@
+{
+  "id": "template-merchant-term-loan",
+  "version": 3,
+  "type": "ussd-project",
+  "title": "Merchant Term Loan",
+  "screens": [
+    {
+      "id": "mtl-01",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Merchant services"
+        },
+        {
+          "type": "item",
+          "text": "Airtime Top-up"
+        },
+        {
+          "type": "item",
+          "text": "Buy Package"
+        },
+        {
+          "type": "item",
+          "text": "Mekoya OD"
+        },
+        {
+          "type": "item",
+          "text": "Loans",
+          "target": "mtl-02"
+        },
+        {
+          "type": "item",
+          "text": "Payment"
+        },
+        {
+          "type": "next",
+          "text": "More"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-02",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Loans\nActivate Merchant Loans to see your limits."
+        },
+        {
+          "type": "item",
+          "text": "Activate",
+          "target": "mtl-03"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      },
+      "description": "First use only"
+    },
+    {
+      "id": "mtl-03",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "I agree to the Merchant Term Loan Terms and Conditions and to credit scoring. Link sent by SMS."
+        },
+        {
+          "type": "item",
+          "text": "Agree",
+          "target": "mtl-04"
+        },
+        {
+          "type": "item",
+          "text": "Cancel"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-04",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Dear Customer, you have successfully activated Merchant Loans."
+        },
+        {
+          "type": "item",
+          "text": "Continue"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-05",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Failed, Unable to activate the service please try again."
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-06",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Select Loan"
+        },
+        {
+          "type": "item",
+          "text": "Stock Finance",
+          "target": "mtl-07"
+        },
+        {
+          "type": "item",
+          "text": "Working Capital",
+          "target": "mtl-16"
+        },
+        {
+          "type": "item",
+          "text": "Repay Loan",
+          "target": "mtl-21"
+        },
+        {
+          "type": "item",
+          "text": "Deactivate",
+          "target": "mtl-28"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-07",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Select Stock Finance"
+        },
+        {
+          "type": "item",
+          "text": "Unilever",
+          "target": "mtl-08"
+        },
+        {
+          "type": "item",
+          "text": "Habesha Beer",
+          "target": "mtl-08"
+        },
+        {
+          "type": "item",
+          "text": "Coca",
+          "target": "mtl-08"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      },
+      "description": "Existing Unilever loan, Habesha Beer, Coca"
+    },
+    {
+      "id": "mtl-08",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Enter distributor till number"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "number",
+        "minLength": 4,
+        "maxLength": 10,
+        "errorMessage": "Enter a valid distributor number.",
+        "prompt": "",
+        "preset": "distributor"
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      },
+      "description": "New step: distributor till",
+      "onSubmit": "mtl-09"
+    },
+    {
+      "id": "mtl-09",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Pay to: Distributor name\nYour limit is ETB xxx. Enter amount."
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "amount",
+        "min": 1,
+        "max": 100000,
+        "prompt": "",
+        "preset": "amount"
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      },
+      "description": "Name shown to confirm till",
+      "onSubmit": "mtl-10"
+    },
+    {
+      "id": "mtl-10",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Borrow ETB xxx\nTo: Distributor name\nFee: ETB xx\nRepay ETB xxx by dd/mm\nEnter M-PESA PIN"
+        }
+      ],
+      "input": {
+        "type": "pin",
+        "minLength": 4,
+        "maxLength": 4,
+        "errorMessage": "Enter your 4-digit PIN.",
+        "prompt": "",
+        "preset": "pin"
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      },
+      "description": "Terms and PIN on one screen",
+      "onSubmit": "mtl-11"
+    },
+    {
+      "id": "mtl-11",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Congratulations, ETB xxx has been paid to Distributor name (till xxxxx). Repay ETB xxx by dd/mm."
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-12",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Failed, Unable to make the transaction, please try again."
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-13",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Sorry, you have no limit."
+        },
+        {
+          "type": "item",
+          "text": "Home",
+          "target": "mtl-01"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-14",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Sorry, you have an unpaid Unilever loan. Repay it to borrow again."
+        },
+        {
+          "type": "item",
+          "text": "Repay Loan",
+          "target": "mtl-21"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-15",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Invalid till number, please check and try again."
+        },
+        {
+          "type": "item",
+          "text": "Re-enter"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-16",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Select Tenor"
+        },
+        {
+          "type": "item",
+          "text": "7-Day",
+          "target": "mtl-17"
+        },
+        {
+          "type": "item",
+          "text": "14-Day",
+          "target": "mtl-17"
+        },
+        {
+          "type": "item",
+          "text": "30-Day",
+          "target": "mtl-17"
+        },
+        {
+          "type": "item",
+          "text": "60-Day",
+          "target": "mtl-17"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      },
+      "description": "Tenors to be confirmed"
+    },
+    {
+      "id": "mtl-17",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Your 14-Day limit is ETB xxx. Enter amount."
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "amount",
+        "min": 1,
+        "max": 100000,
+        "prompt": "",
+        "preset": "amount"
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      },
+      "description": "Limit from credit scoring",
+      "onSubmit": "mtl-18"
+    },
+    {
+      "id": "mtl-18",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Borrow ETB xxx\n14-Day, Fee: ETB xx\nRepay ETB xxx by dd/mm\nEnter M-PESA PIN"
+        }
+      ],
+      "input": {
+        "type": "pin",
+        "minLength": 4,
+        "maxLength": 4,
+        "errorMessage": "Enter your 4-digit PIN.",
+        "prompt": "",
+        "preset": "pin"
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      },
+      "description": "Terms and PIN on one screen",
+      "onSubmit": "mtl-19"
+    },
+    {
+      "id": "mtl-19",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Congratulations, ETB xxx has been disbursed to your wallet. Repay ETB xxx by dd/mm."
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-20",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Sorry, you have an unpaid 14-Day loan. Repay it to borrow again."
+        },
+        {
+          "type": "item",
+          "text": "Repay Loan",
+          "target": "mtl-21"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-21",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Active Loans"
+        },
+        {
+          "type": "item",
+          "text": "Stock Finance, Unilever: ETB xxx",
+          "target": "mtl-22"
+        },
+        {
+          "type": "item",
+          "text": "Working Capital, 14-Day: ETB xxx"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      },
+      "description": "Shown only if loans exist"
+    },
+    {
+      "id": "mtl-22",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Your Unilever loan has outstanding ETB xxx."
+        },
+        {
+          "type": "item",
+          "text": "Pay in Full"
+        },
+        {
+          "type": "item",
+          "text": "Enter Amount",
+          "target": "mtl-23"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-23",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Enter Amount"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "amount",
+        "min": 1,
+        "max": 100000,
+        "prompt": "",
+        "preset": "amount"
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      },
+      "description": "Only if Enter Amount chosen",
+      "onSubmit": "mtl-24"
+    },
+    {
+      "id": "mtl-24",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Pay ETB xxx of your Unilever loan\nEnter M-PESA PIN"
+        }
+      ],
+      "input": {
+        "type": "pin",
+        "minLength": 4,
+        "maxLength": 4,
+        "errorMessage": "Enter your 4-digit PIN.",
+        "prompt": "",
+        "preset": "pin"
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      },
+      "description": "Summary and PIN on one screen",
+      "onSubmit": "mtl-25"
+    },
+    {
+      "id": "mtl-25",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Congratulations, you paid ETB xxx of your Unilever loan. Balance: ETB xxx."
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-26",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Insufficient balance to complete this transaction, please try again."
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-27",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "You have no active loans."
+        },
+        {
+          "type": "item",
+          "text": "Home",
+          "target": "mtl-01"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-28",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Are you sure you want to deactivate Merchant Loans?\nEnter M-PESA PIN"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "pin",
+        "minLength": 4,
+        "maxLength": 4,
+        "errorMessage": "Enter your 4-digit PIN.",
+        "prompt": "",
+        "preset": "pin"
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      },
+      "description": "Confirm and PIN on one screen",
+      "onSubmit": "mtl-29"
+    },
+    {
+      "id": "mtl-29",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Dear Customer, you have successfully deactivated Merchant Loans."
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-30",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Sorry, you have unpaid loans. Repay them and try again."
+        },
+        {
+          "type": "item",
+          "text": "Repay Loans",
+          "target": "mtl-21"
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    },
+    {
+      "id": "mtl-31",
+      "start": 1,
+      "lines": [
+        {
+          "type": "title",
+          "text": "Failed, Unable to deactivate the service please try again."
+        },
+        {
+          "type": "star",
+          "text": "00 Back"
+        }
+      ],
+      "input": {
+        "type": "none",
+        "prompt": ""
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "send": "Send"
+      }
+    }
+  ],
+  "settings": {
+    "rowsPerSlide": 2,
+    "ratio": "16:9",
+    "ussdCode": "*727#",
+    "screenCharLimit": 182,
+    "specVersion": "1.0",
+    "maxMenuItems": 8,
+    "maxChoiceLength": 50,
+    "languages": [
+      {
+        "code": "en",
+        "label": "English",
+        "encoding": "GSM-7",
+        "maxCharacters": 182
+      }
+    ],
+    "activeLanguage": "en",
+    "pagination": {
+      "auto": true,
+      "autoNext": true,
+      "autoBack": true,
+      "autoHome": false,
+      "numbering": "continue"
+    }
+  }
+}

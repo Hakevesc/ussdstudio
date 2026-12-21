@@ -126,6 +126,21 @@ export interface USSDInput {
    * Ethiopian mobile number. Stored as a string so it survives JSON.
    */
   pattern?: string;
+  /** Message shown when an entry is rejected; replaces the type's default. */
+  errorMessage?: string;
+  /** Id of an earlier input screen whose entry this one must repeat (confirm PIN). */
+  matchScreen?: string;
+  /** Id of the question preset this input was set up from (see core/input-presets). */
+  preset?: string;
+  /**
+   * Test data for the simulator: entries that should get through (a known
+   * till, a registered number) and ones that should not, offered as one-tap
+   * happy- and sad-path answers.
+   */
+  validValues?: string[];
+  invalidValues?: string[];
+  /** Accept only `validValues`, like a lookup against real records. */
+  onlyValid?: boolean;
 }
 
 /** Structured USSD navigation (Phase 2, #7). Optional screen-level targets. */
@@ -150,6 +165,8 @@ export interface USScreen {
   actions: ScreenActions;
   /** Screen to jump to when the user presses Send on an input screen. */
   onSubmit?: string;
+  /** Screen to show when an input screen's entry is rejected (the sad path). */
+  onInvalid?: string;
   navigation?: USSDNavigation;
   /** True when this screen was auto-created by pagination overflow. */
   isContinuation?: boolean;
@@ -350,6 +367,10 @@ function normalizeInput(raw: unknown): USSDInput {
       : "text";
   const finite = (n: unknown): number | undefined =>
     typeof n === "number" && Number.isFinite(n) ? n : undefined;
+  const list = (v: unknown): string[] | undefined => {
+    const list = Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : [];
+    return list.length ? list : undefined;
+  };
   return {
     type,
     prompt: typeof i.prompt === "string" ? i.prompt : "",
@@ -359,6 +380,12 @@ function normalizeInput(raw: unknown): USSDInput {
     minLength: finite(i.minLength),
     maxLength: finite(i.maxLength),
     pattern: typeof i.pattern === "string" && i.pattern ? i.pattern : undefined,
+    errorMessage: typeof i.errorMessage === "string" && i.errorMessage ? i.errorMessage : undefined,
+    matchScreen: typeof i.matchScreen === "string" && i.matchScreen ? i.matchScreen : undefined,
+    preset: typeof i.preset === "string" && i.preset ? i.preset : undefined,
+    validValues: list(i.validValues),
+    invalidValues: list(i.invalidValues),
+    onlyValid: i.onlyValid === true ? true : undefined,
   };
 }
 
@@ -389,6 +416,7 @@ function normalizeScreen(raw: unknown): USScreen {
       send: typeof actions.send === "string" && actions.send ? actions.send : "Send",
     },
     onSubmit: typeof s.onSubmit === "string" && s.onSubmit ? s.onSubmit : undefined,
+    onInvalid: typeof s.onInvalid === "string" && s.onInvalid ? s.onInvalid : undefined,
     navigation:
       nav &&
       (typeof nav.back === "string" || typeof nav.home === "string" || typeof nav.exit === "boolean")

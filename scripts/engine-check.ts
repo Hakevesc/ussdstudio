@@ -13,13 +13,16 @@ import {
   normalizeProject,
 } from "../src/models/types";
 import { paginateScreen, paginationContext, renderedPagesOf } from "../src/core/pagination";
+import { INPUT_PRESETS, presetById } from "../src/core/input-presets";
+import { journeyFromSlides, parseScreen, type SlideData } from "../src/import/pptx-journey";
+import { TEMPLATES, projectFromTemplate } from "../src/templates";
 import { screenCapacity, titleLineCount, titleOf } from "../src/core/character-count";
 import { displayLines, numberedItems } from "../src/core/ussd-engine";
 import { optionNumberAt, optionRoutes } from "../src/core/flow-graph";
 import { traverse } from "../src/core/navigation";
 import { countChars } from "../src/core/character-counter";
 import { healthFromIssues } from "../src/core/health";
-import { expireSession, runSequence, startSimulation, stepSimulation } from "../src/core/simulation";
+import { expireSession, runSequence, startSimulation, stepSimulation, validateInput } from "../src/core/simulation";
 import { runTestCase, runTestSuite } from "../src/core/test-engine";
 import { validateProject } from "../src/core/validation";
 import { buildDocument } from "../src/documentation/document-engine";
@@ -866,6 +869,146 @@ check(stT.project.testCases?.[0].name === "T2", "test case updated");
 useProjectStore.getState().deleteTestCase(tcId);
 stT = useProjectStore.getState();
 check((stT.project.testCases?.length ?? 0) === 0, "test case deleted");
+
+console.log("— open-ended questions —");
+{
+  // An input screen with nothing linked after Send ends the flow instead of stalling.
+  const p = createDefaultProject();
+  p.screens = [
+    {
+      ...createDefaultScreen(0),
+      id: "dist",
+      lines: [{ type: "title" as const, text: "Enter distributor number" }],
+      input: { type: "number" as const, prompt: "", minLength: 4, maxLength: 10 },
+    },
+  ];
+  const done = runSequence(p, ["123456"]);
+  check(done.status === "success", "an input screen with no next screen ends the session");
+  check(done.inputValues.dist === "123456", "the final entry is still recorded");
+  const short = runSequence(p, ["12"]);
+  check(short.status === "active" && !!short.lastError, "a too-short entry is rejected, not ended");
+
+  // A custom error message replaces the built-in wording.
+  p.screens[0].input.errorMessage = "Distributor numbers have 4–10 digits.";
+  check(
+    runSequence(p, ["12"]).lastError === "Distributor numbers have 4–10 digits.",
+    "the screen's own error message is shown"
+  );
+
+  // Confirm PIN must repeat the PIN typed on the earlier screen.
+  const pin = createDefaultProject();
+  pin.screens = [
+    { ...createDefaultScreen(0), id: "pin1", onSubmit: "pin2",
+      lines: [{ type: "title" as const, text: "New PIN" }],
+      input: { type: "pin" as const, prompt: "", minLength: 4, maxLength: 4 } },
+    { ...createDefaultScreen(0), id: "pin2",
+      lines: [{ type: "title" as const, text: "Confirm PIN" }],
+      input: { type: "pin" as const, prompt: "", minLength: 4, maxLength: 4, matchScreen: "pin1" } },
+  ];
+  check(runSequence(pin, ["1234", "1234"]).status === "success", "a matching confirmation is accepted");
+  const mismatch = runSequence(pin, ["1234", "4321"]);
+  check(mismatch.status === "active" && mismatch.currentScreenId === "pin2", "a different confirmation is rejected");
+
+  // Every preset accepts its valid examples and turns away its invalid ones.
+  for (const pr of INPUT_PRESETS) {
+    const scr = { ...createDefaultScreen(0), input: { ...pr.input, prompt: pr.prompt } };
+    check(pr.samples.valid.length > 0 && pr.samples.invalid.length > 0, `preset ${pr.id} has examples of both kinds`);
+    for (const v of pr.samples.valid) check(validateInput(scr, v).ok, `preset ${pr.id} accepts “${v}”`);
+    for (const v of pr.samples.invalid) check(!validateInput(scr, v).ok, `preset ${pr.id} rejects “${v}”`);
+  }
+
+  // Test data: a lookup-only list, and a sad path to an error screen.
+  const till = createDefaultProject();
+  till.screens = [
+    { ...createDefaultScreen(0), id: "till", onSubmit: "ok", onInvalid: "bad",
+      lines: [{ type: "title" as const, text: "Enter till number" }],
+      input: { type: "number" as const, prompt: "", validValues: ["10023"], onlyValid: true } },
+    { ...createDefaultScreen(0), id: "ok", lines: [{ type: "title" as const, text: "Pay to: ABC Distributor" }] },
+    { ...createDefaultScreen(0), id: "bad", lines: [{ type: "title" as const, text: "Invalid till number" }] },
+  ];
+  check(runSequence(till, ["10023"]).currentScreenId === "ok", "a listed entry takes the happy path");
+  const sad = runSequence(till, ["99999"]);
+  check(sad.currentScreenId === "bad" && sad.status === "active", "an unlisted entry takes the sad path");
+  check(
+    validateProject(till).every((f) => !((f.rule === "unreachable-screen" || f.rule === "multiple-start") && f.screenId === "bad")),
+    "the error screen counts as reachable"
+  );
+
+  // Applying a preset sets the rules but keeps a prompt the designer already wrote.
+  useProjectStore.getState().loadProject({ ...createDefaultProject(), screens: [createDefaultScreen(0)] });
+  const sid = useProjectStore.getState().project.screens[0].id;
+  useProjectStore.getState().setInput(sid, "Enter dealer code");
+  useProjectStore.getState().applyInputPreset(sid, "distributor");
+  const applied = useProjectStore.getState().project.screens[0].input;
+  check(
+    applied.type === "number" && applied.maxLength === 10 && applied.preset === "distributor",
+    "applying a preset sets its input rules"
+  );
+  check(applied.prompt === "Enter dealer code", "applying a preset keeps an existing prompt");
+  check(presetById("nope") === undefined, "unknown preset ids are ignored");
+
+  // Send can grow the flow: a new screen is created and linked.
+  useProjectStore.getState().createScreenFromSubmit(sid);
+  const grown = useProjectStore.getState().project.screens;
+  check(grown.length === 2 && grown[0].onSubmit === grown[1].id, "Create next screen links Send to a new screen");
+}
+
+console.log("— PowerPoint journey import —");
+{
+  const parsed = parseScreen("Merchant services1. Airtime\n2. Loans\n99. More\n00 Back");
+  check(parsed.title.join() === "Merchant services", "a title glued to the first option is split off");
+  check(parsed.items.length === 2 && parsed.next === "More", "numbered options and the 99 row are read");
+  check(parsed.footers.join() === "00 Back", "00 Back is kept as a footer row");
+  check(parseScreen("Enter till number\n_____\n00 Back").hasInput, "an underscore line marks an answer");
+
+  // Phones are pictures; each has its screen text on top and maybe a caption underneath.
+  const phone = (x: number, y = 0) => ({ x, y, w: 100, h: 200 });
+  const box = (text: string, x: number, y = 40) => ({ text, rect: { x: x + 20, y, w: 60, h: 100 } });
+  const note = (text: string, x: number) => ({ text, rect: { x: x + 10, y: 185, w: 80, h: 10 } });
+  const deck: SlideData[] = [
+    { texts: [
+        { text: "PAY BILLS", rect: null, placeholder: "ctrTitle" },
+        { text: "USSD journey | *888#", rect: null, placeholder: "subTitle" },
+      ], pictures: [], hasTable: false },
+    { texts: [
+        { text: "WATER BILL", rect: null, placeholder: "ctrTitle" },
+      ], pictures: [], hasTable: false },
+    { texts: [
+        box("*888#", 0),
+        box("Main menu\n1. Airtime\n2. Pay Bill", 120),
+        box("Select biller\n1. Electricity\n2. Water\n00 Back", 240),
+        box("Enter customer account number\n_____", 360),
+        note("Account shown on the bill", 360),
+        box("Pay ETB xxx\nEnter PIN\n_____", 480),
+        box("Failed, please try again.\n00 Back", 600),
+      ], pictures: [0, 120, 240, 360, 480, 600].map((x) => phone(x)), hasTable: false },
+  ];
+  const j = journeyFromSlides(deck);
+  const by = (t: string) => j.screens.find((s) => titleOf(s).startsWith(t))!;
+  check(j.title === "Pay Bills" && j.settings.ussdCode === "*888#", "deck title and USSD code are read");
+  check(j.screens.length === 5, "five screens: the dial code and the caption are not screens (" + j.screens.length + ")");
+  check(by("Main menu").lines[2].target === by("Select biller").id, "an option links to the step it names");
+  check(by("Select biller").lines[2].target === by("Enter customer").id, "the section name picks the option (Water)");
+  check(by("Enter customer").input.preset === "bank-account" && by("Enter customer").onSubmit === by("Pay ETB").id,
+    "an answer screen gets a question type and a Send link");
+  check(by("Enter customer").description === "Account shown on the bill", "captions become screen notes");
+  check(by("Pay ETB").input.type === "pin" && !by("Pay ETB").onSubmit, "a failure outcome is not linked as the next step");
+
+  // A plain deck: one slide per screen, slide title plus a numbered list.
+  const plain = journeyFromSlides([
+    { texts: [
+        { text: "Loans", rect: null, placeholder: "title" },
+        { text: "1. Borrow\n2. Repay", rect: null, placeholder: "body" },
+      ], pictures: [], hasTable: false },
+  ]);
+  check(plain.screens.length === 1 && titleOf(plain.screens[0]) === "Loans", "title + numbered list slides become screens");
+
+  for (const t of TEMPLATES) {
+    const p = projectFromTemplate(t.id)!;
+    check(p.screens.length > 0 && validateProject(p).every((f) => f.severity !== "error"),
+      "template " + t.id + " loads without errors");
+  }
+}
 
 console.log("");
 if (failed) {

@@ -93,41 +93,60 @@ export function safePattern(source: string): RegExp | null {
   }
 }
 
-export function validateInput(screen: USScreen, value: string): InputValidationResult {
+/**
+ * `values` holds the entries made earlier in the session, keyed by screen id;
+ * it is only needed for screens that must repeat an earlier entry (confirm PIN).
+ */
+export function validateInput(
+  screen: USScreen,
+  value: string,
+  values?: Record<string, string>
+): InputValidationResult {
   const input = screen.input;
   if (input.type === "none") return { ok: true };
   const v = value.trim();
+  // The designer's own wording wins over the built-in messages.
+  const fail = (message: string): InputValidationResult => ({
+    ok: false,
+    message: input.errorMessage || message,
+  });
 
   // An explicitly optional input may be skipped; anything else must be filled.
   if (!v) {
     return input.required === false ? { ok: true } : { ok: false, message: "Please enter a value." };
   }
   if (!VALIDATORS[input.type](v)) {
-    return { ok: false, message: VALIDATOR_MESSAGES[input.type] };
+    return fail(VALIDATOR_MESSAGES[input.type]);
   }
   if (input.minLength !== undefined && input.minLength > 0 && v.length < input.minLength) {
-    return { ok: false, message: `Please use at least ${input.minLength} characters.` };
+    return fail(`Please use at least ${input.minLength} characters.`);
   }
   if (input.maxLength !== undefined && input.maxLength > 0 && v.length > input.maxLength) {
-    return { ok: false, message: `Please use at most ${input.maxLength} characters.` };
+    return fail(`Please use at most ${input.maxLength} characters.`);
   }
   // A pattern is authored text, so a bad expression must not throw mid-session;
   // an unparseable pattern simply does not constrain anything.
   if (input.pattern) {
     const re = safePattern(input.pattern);
     if (re && !re.test(v)) {
-      return { ok: false, message: "That entry is not in the expected format." };
+      return fail("That entry is not in the expected format.");
     }
   }
   if (AMOUNT_LIKE.includes(input.type)) {
     const noun = input.type === "amount" ? "amount" : "value";
     const n = Number(v);
     if (input.min !== undefined && n < input.min) {
-      return { ok: false, message: `Minimum ${noun} is ${input.min}.` };
+      return fail(`Minimum ${noun} is ${input.min}.`);
     }
     if (input.max !== undefined && n > input.max) {
-      return { ok: false, message: `Maximum ${noun} is ${input.max}.` };
+      return fail(`Maximum ${noun} is ${input.max}.`);
     }
+  }
+  if (input.matchScreen && values && input.matchScreen in values && values[input.matchScreen] !== v) {
+    return fail("The entries do not match.");
+  }
+  if (input.onlyValid && input.validValues?.length && !input.validValues.includes(v)) {
+    return fail("No record was found for that entry.");
   }
   return { ok: true };
 }
@@ -241,7 +260,23 @@ export function stepSimulation(
 
       // Typed input on an input screen → validate first, then follow onSubmit.
       if (screen.input.type !== "none") {
-        const check = validateInput(screen, value);
+        const check = validateInput(screen, value, session.inputValues);
+        // A rejected entry goes to the screen's error screen when it has one.
+        if (!check.ok && screen.onInvalid) {
+          return {
+            ...session,
+            currentScreenId: screen.onInvalid,
+            history: [...session.history, screen.id],
+            inputValues: { ...session.inputValues, [screen.id]: value },
+            lastError: undefined,
+            log: [
+              ...session.log,
+              { kind: "type", text: "> " + value },
+              { kind: "error", text: check.message ?? "Invalid input." },
+              { kind: "screen", text: "📱 " + titleOfScreen(screenById(project, screen.onInvalid)) },
+            ],
+          };
+        }
         if (!check.ok) {
           return {
             ...session,
@@ -249,13 +284,20 @@ export function stepSimulation(
             log: [...session.log, { kind: "error", text: check.message ?? "Invalid input." }],
           };
         }
+        // With no next screen linked, Send completes the session, the same way
+        // an option without a target does.
         if (!screen.onSubmit) {
           return {
             ...session,
-            lastError: "This input screen has no next step after Send.",
+            currentScreenId: null,
+            status: "success",
+            history: [...session.history, screen.id],
+            inputValues: { ...session.inputValues, [screen.id]: value },
+            lastError: undefined,
             log: [
               ...session.log,
-              { kind: "error", text: "This input screen has no next step." },
+              { kind: "type", text: "> " + value },
+              { kind: "system", text: "— End of the flow reached —" },
             ],
           };
         }

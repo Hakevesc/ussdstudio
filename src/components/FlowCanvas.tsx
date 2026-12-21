@@ -258,6 +258,20 @@ function FlowEditor() {
           className: "fedge fedge-submit",
         });
       }
+      if (screen.onInvalid) {
+        // Set in the Properties panel; it shares the Send handle, so deleting it
+        // here would clear the Send link instead.
+        out.push({
+          id: screen.id + ":invalid",
+          source: screen.id,
+          sourceHandle: SUBMIT_HANDLE,
+          target: screen.onInvalid,
+          label: "invalid",
+          deletable: false,
+          markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
+          className: "fedge fedge-invalid",
+        });
+      }
     }
     return out;
   }, [project]);

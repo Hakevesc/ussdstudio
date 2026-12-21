@@ -87,7 +87,10 @@ function inputSpecFor(screen: USScreen): InputSpec | undefined {
   const validation: string[] = [FORMATS[input.type]];
   if (input.min !== undefined) validation.push(`Minimum: ${input.min}`);
   if (input.max !== undefined) validation.push(`Maximum: ${input.max}`);
+  if (input.minLength !== undefined) validation.push(`Min length: ${input.minLength} characters`);
   if (input.maxLength !== undefined) validation.push(`Max length: ${input.maxLength} characters`);
+  if (input.pattern) validation.push(`Pattern: ${input.pattern}`);
+  if (input.matchScreen) validation.push("Must repeat an earlier entry");
   validation.push(input.required === false ? "Optional" : "Required");
 
   return {
@@ -97,7 +100,7 @@ function inputSpecFor(screen: USScreen): InputSpec | undefined {
     required: input.required !== false,
     format: FORMATS[input.type],
     validation,
-    errorMessage: VALIDATOR_MESSAGES[input.type] || "Invalid input.",
+    errorMessage: input.errorMessage || VALIDATOR_MESSAGES[input.type] || "Invalid input.",
     masked: input.type === "pin",
     min: input.min,
     max: input.max,
