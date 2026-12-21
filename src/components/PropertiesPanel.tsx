@@ -9,7 +9,9 @@ import type { InputType } from "../models/types";
 import { activeLanguageOf } from "../models/types";
 import { countChars, screenText } from "../core/character-counter";
 import { renderedPagesOf } from "../core/pagination";
-import { optionNumberAt, titleOfScreen } from "../core/flow-graph";
+import { optionNumberAt, optionRoutes, titleOfScreen } from "../core/flow-graph";
+import { sampleEntry } from "../core/slide-answer";
+import { footerText } from "../core/nav-codes";
 import { presetGroups } from "../core/input-presets";
 import { selectCurrentScreen, useProjectStore } from "../store/useProjectStore";
 import { AlertTriangleIcon, ChevronRightIcon, PlusIcon, XIcon } from "./icons";
@@ -38,6 +40,7 @@ export function PropertiesPanel() {
   const setInputRules = useProjectStore((s) => s.setInputRules);
   const setOnSubmit = useProjectStore((s) => s.setOnSubmit);
   const setOnInvalid = useProjectStore((s) => s.setOnInvalid);
+  const setSlideAnswer = useProjectStore((s) => s.setSlideAnswer);
   const setNavigation = useProjectStore((s) => s.setNavigation);
   const clearSelection = useProjectStore((s) => s.clearSelection);
   const propsOpen = useProjectStore((s) => s.propsOpen);
@@ -321,6 +324,60 @@ export function PropertiesPanel() {
         )}
       </div>
 
+      {project.settings.showAnswers && (
+        <div className="props-section">
+          <p className="props-title">Slide answer</p>
+          <p className="props-note">
+            {current.input.type === "none"
+              ? "The option shown as chosen (in red) on this slide, with its number in the reply box."
+              : "The entry shown typed in the reply box on this slide."}
+          </p>
+          {current.input.type === "none" ? (
+            <label className="props-field">
+              <span>Chosen option</span>
+              <select
+                value={current.hideAnswer ? "none" : current.slideAnswer ?? "auto"}
+                onChange={(e) => setSlideAnswer(current.id, e.target.value)}
+              >
+                <option value="auto">Automatic (leads to the next step)</option>
+                <option value="none">None</option>
+                {optionRoutes(current).map((r) => (
+                  <option key={r.lineIndex} value={String(r.number)}>
+                    {r.number}. {r.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <>
+              <label className="props-field">
+                <span>Typed answer</span>
+                <input
+                  key={current.id + "|a|" + (current.slideAnswer ?? "")}
+                  defaultValue={current.slideAnswer ?? ""}
+                  placeholder={sampleEntry(current) ?? "e.g. 0911223344"}
+                  disabled={current.hideAnswer}
+                  onBlur={(e) => setSlideAnswer(current.id, e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                  }}
+                />
+              </label>
+              <label className="props-check">
+                <input
+                  type="checkbox"
+                  checked={current.hideAnswer === true}
+                  onChange={(e) =>
+                    setSlideAnswer(current.id, e.target.checked ? "none" : current.slideAnswer ?? "auto")
+                  }
+                />
+                <span>Leave the reply box empty</span>
+              </label>
+            </>
+          )}
+        </div>
+      )}
+
       {current.input.type !== "none" && (
         <div className="props-section">
           <p className="props-title">Test data</p>
@@ -381,7 +438,7 @@ export function PropertiesPanel() {
       <div className="props-section">
         <p className="props-title">Navigation</p>
         <label className="props-field">
-          <span>* Back</span>
+          <span>{footerText(project.settings.nav.back.code, project.settings.nav.back.label)}</span>
           <select
             value={current.navigation?.back ?? ""}
             onChange={(e) => setNavigation(current.id, { back: e.target.value || undefined })}
@@ -397,7 +454,7 @@ export function PropertiesPanel() {
           </select>
         </label>
         <label className="props-field">
-          <span>** Home</span>
+          <span>{footerText(project.settings.nav.home.code, project.settings.nav.home.label)}</span>
           <select
             value={current.navigation?.home ?? ""}
             onChange={(e) => setNavigation(current.id, { home: e.target.value || undefined })}

@@ -31,6 +31,8 @@ import type {
 } from "../models/types";
 import { activeLanguageOf, menuCapacityOf } from "../models/types";
 import { renderedLineText } from "./character-count";
+import { footerText, navOf } from "./nav-codes";
+import type { NavCodes } from "../models/types";
 import { countChars, screenText } from "./character-counter";
 
 /** Rows a feature-phone USSD dialog can paint before it must paginate. */
@@ -43,9 +45,14 @@ export const DEVICE_ROW_CAPACITY = 10;
  */
 export const DEFAULT_DEVICE_COLUMNS = 34;
 
-export const NEXT_TEXT = "Next";
-export const BACK_TEXT = "* Back";
-export const HOME_TEXT = "** Home";
+/** The wording of the rows the engine adds: "Next" for the next-page row, "* Back", "** Home". */
+export function navRowTexts(nav: NavCodes): { next: string; back: string; home: string } {
+  return {
+    next: nav.next.label || "Next",
+    back: footerText(nav.back.code, nav.back.label),
+    home: footerText(nav.home.code, nav.home.label),
+  };
+}
 
 export interface PaginationContext {
   lang: USSDLanguageConfig;
@@ -54,6 +61,8 @@ export interface PaginationContext {
   /** Characters per device row. Display metric (see the note above). */
   columns: number;
   rowCapacity: number;
+  /** Footer rows the engine adds, worded from the project's navigation codes. */
+  navText: { next: string; back: string; home: string };
 }
 
 /** One page as a handset would show it, plus the trace back to the author's screen. */
@@ -137,6 +146,7 @@ export function paginationContext(
     options: settings.pagination,
     columns,
     rowCapacity: DEVICE_ROW_CAPACITY,
+    navText: navRowTexts(navOf(project)),
   };
 }
 
@@ -181,14 +191,15 @@ function assemble(
   const authoredTexts = new Set(authored.map((a) => a.line.text.trim()));
 
   const opts = ctx.options;
-  if (!isLast && opts.autoNext && !authoredTexts.has(NEXT_TEXT)) {
-    push({ type: "next", text: NEXT_TEXT }, -1);
+  const nav = ctx.navText;
+  if (!isLast && opts.autoNext && !authoredTexts.has(nav.next)) {
+    push({ type: "next", text: nav.next }, -1);
   }
-  if (!isFirst && opts.autoBack && !authoredTexts.has(BACK_TEXT)) {
-    push({ type: "star", text: BACK_TEXT }, -1);
+  if (!isFirst && opts.autoBack && !authoredTexts.has(nav.back)) {
+    push({ type: "star", text: nav.back }, -1);
   }
-  if (!isFirst && opts.autoHome && !authoredTexts.has(HOME_TEXT)) {
-    push({ type: "star", text: HOME_TEXT }, -1);
+  if (!isFirst && opts.autoHome && !authoredTexts.has(nav.home)) {
+    push({ type: "star", text: nav.home }, -1);
   }
   for (const a of authored) push({ ...a.line }, a.origin);
 
@@ -295,7 +306,7 @@ function finish(
     if (l.type === "next" && pageIndex + 1 < pageCount) {
       return { ...l, target: pageIdOf(screen.id, pageIndex + 1) };
     }
-    if (l.type === "star" && l.text === BACK_TEXT && pageIndex > 0) {
+    if (l.type === "star" && l.text === ctx.navText.back && pageIndex > 0) {
       return { ...l, target: pageIdOf(screen.id, pageIndex - 1) };
     }
     return l;

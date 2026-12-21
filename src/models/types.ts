@@ -172,6 +172,43 @@ export interface USScreen {
   isContinuation?: boolean;
   /** Optional step description text for flow documentation. */
   description?: string;
+  /**
+   * The answer the slides show on this screen: an option number for a menu,
+   * the typed entry for a question. Unset picks one (see core/slide-answer).
+   */
+  slideAnswer?: string;
+  /** Show no answer on this screen's slide. */
+  hideAnswer?: boolean;
+}
+
+/** One footer navigation key: what the caller types and what the row says. */
+export interface NavCode {
+  code: string;
+  label: string;
+}
+
+/** The footer navigation a flow uses (see core/nav-codes). */
+export interface NavCodes {
+  back: NavCode;
+  home: NavCode;
+  next: NavCode;
+}
+
+export const DEFAULT_NAV: NavCodes = {
+  back: { code: "*", label: "Back" },
+  home: { code: "**", label: "Home" },
+  next: { code: "99", label: "Next" },
+};
+
+function normalizeNav(raw: unknown): NavCodes {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Record<keyof NavCodes, Partial<NavCode>>>;
+  const one = (k: keyof NavCodes): NavCode => {
+    const v = r[k] ?? {};
+    const code = typeof v.code === "string" && v.code.trim() ? v.code.trim() : DEFAULT_NAV[k].code;
+    const label = typeof v.label === "string" ? v.label.trim() : DEFAULT_NAV[k].label;
+    return { code, label };
+  };
+  return { back: one("back"), home: one("home"), next: one("next") };
 }
 
 export interface ProjectSettings {
@@ -190,6 +227,10 @@ export interface ProjectSettings {
   maxMenuItems: number;
   /** Longest text allowed for one pasted list choice. */
   maxChoiceLength: number;
+  /** Show each screen's chosen option and typed answer on the slides. */
+  showAnswers: boolean;
+  /** Codes and names of the Back, Home and Next page footer rows. */
+  nav: NavCodes;
   /** Every language this flow is rendered in. Never empty. */
   languages: USSDLanguageConfig[];
   /** Code of the language the editor is currently showing. */
@@ -254,6 +295,8 @@ export function createDefaultProject(title = ""): USSDProject {
       specVersion: "1.0",
       maxMenuItems: DEFAULT_MAX_MENU_ITEMS,
       maxChoiceLength: DEFAULT_MAX_CHOICE_LENGTH,
+      showAnswers: true,
+      nav: { back: { ...DEFAULT_NAV.back }, home: { ...DEFAULT_NAV.home }, next: { ...DEFAULT_NAV.next } },
       languages: DEFAULT_LANGUAGES.map((l) => ({ ...l })),
       activeLanguage: "en",
       pagination: { ...DEFAULT_PAGINATION },
@@ -332,6 +375,8 @@ function normalizeSettings(raw: unknown): ProjectSettings {
     specVersion: typeof s.specVersion === "string" && s.specVersion ? s.specVersion : "1.0",
     maxMenuItems: posInt(s.maxMenuItems, DEFAULT_MAX_MENU_ITEMS),
     maxChoiceLength: posInt(s.maxChoiceLength, DEFAULT_MAX_CHOICE_LENGTH),
+    showAnswers: s.showAnswers !== false,
+    nav: normalizeNav(s.nav),
     languages,
     activeLanguage,
     pagination,
@@ -417,6 +462,8 @@ function normalizeScreen(raw: unknown): USScreen {
     },
     onSubmit: typeof s.onSubmit === "string" && s.onSubmit ? s.onSubmit : undefined,
     onInvalid: typeof s.onInvalid === "string" && s.onInvalid ? s.onInvalid : undefined,
+    slideAnswer: typeof s.slideAnswer === "string" && s.slideAnswer.trim() ? s.slideAnswer.trim() : undefined,
+    hideAnswer: s.hideAnswer === true ? true : undefined,
     navigation:
       nav &&
       (typeof nav.back === "string" || typeof nav.home === "string" || typeof nav.exit === "boolean")

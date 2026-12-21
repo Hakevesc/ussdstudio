@@ -21,6 +21,9 @@ export function SettingsPanel() {
   const setLanguageConfig = useProjectStore((s) => s.setLanguageConfig);
   const setPaginationOption = useProjectStore((s) => s.setPaginationOption);
   const advanced = useProjectStore((s) => s.uiMode === "advanced");
+  const setShowAnswers = useProjectStore((s) => s.setShowAnswers);
+  const setNavCode = useProjectStore((s) => s.setNavCode);
+  const nav = settings.nav;
 
   const start = current?.start ?? 0;
 
@@ -86,6 +89,59 @@ export function SettingsPanel() {
           value={!settings.ussdCode || settings.ussdCode === "*805#" ? "*777#" : settings.ussdCode}
           onChange={(e) => setUssdCode(e.target.value)}
         />
+      </div>
+
+      <div className="navcodes" title="What the caller types for each footer row, and the name shown after it">
+        <span className="optLbl">Navigation codes</span>
+        <div className="navcodes-head">
+          <span />
+          <span>Code</span>
+          <span>Name</span>
+        </div>
+        {(
+          [
+            ["back", "Back"],
+            ["home", "Home"],
+            ["next", "Next page"],
+          ] as const
+        ).map(([key, what]) => (
+          <div key={key} className="navcodes-row">
+            <span>{what}</span>
+            {/* Uncontrolled and committed on blur: the store rewrites rows on
+                screens to match, so it should not run on every keystroke. */}
+            <input
+              key={key + "c" + nav[key].code}
+              className="opt-input"
+              defaultValue={nav[key].code}
+              aria-label={what + " code"}
+              onBlur={(e) => setNavCode(key, { code: e.target.value })}
+              onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            />
+            <input
+              key={key + "l" + nav[key].label}
+              className="opt-input"
+              defaultValue={nav[key].label}
+              aria-label={what + " name"}
+              onBlur={(e) => setNavCode(key, { label: e.target.value })}
+              onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            />
+          </div>
+        ))}
+      </div>
+
+      <div className="optRow" title="Highlight the chosen option and fill the reply box on every slide, so a download reads as a walk-through">
+        <span className="optLbl">Show answers</span>
+        <div className="optSeg">
+          {[true, false].map((v) => (
+            <button
+              key={String(v)}
+              className={settings.showAnswers === v ? "act" : ""}
+              onClick={() => setShowAnswers(v)}
+            >
+              {v ? "On" : "Off"}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="optRow">

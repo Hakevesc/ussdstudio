@@ -17,6 +17,7 @@ import {
 import { titleOfScreen } from "../core/flow-graph";
 import { selectRenderedPages, useProjectStore } from "../store/useProjectStore";
 import { PhoneScreen } from "./PhoneScreen";
+import { slideAnswer } from "../core/slide-answer";
 
 /** Keep in sync with the `#preview` grid gap in styles.css. */
 const GRID_GAP = 16;
@@ -88,6 +89,7 @@ export function ScreenGrid() {
   const setActions = useProjectStore((s) => s.setActions);
   const consumeStick = useProjectStore((s) => s.consumeStick);
   const selectedLine = useProjectStore((s) => s.selectedLine);
+  const project = useProjectStore((s) => s.project);
 
   const previewRef = useRef<HTMLDivElement>(null);
 
@@ -157,6 +159,17 @@ export function ScreenGrid() {
         // A rendered line maps back to its index on the authored screen; -1
         // marks a row the engine generated, which cannot be edited.
         const originOf = (i: number) => page.lineMap[i] ?? -1;
+        // The walk-through answer belongs to the authored screen: a chosen
+        // option shows on the page that holds it, a typed entry on the last.
+        const logical = project.screens.find((x) => x.id === page.logicalId);
+        const ans = logical ? slideAnswer(project, logical) : null;
+        let answer: { line: number | null; text: string } | null = null;
+        if (ans && ans.lineIndex !== null) {
+          const at = page.lineMap.indexOf(ans.lineIndex);
+          if (at >= 0) answer = { line: at, text: ans.text };
+        } else if (ans && page.pageIndex === page.pageCount - 1) {
+          answer = { line: null, text: ans.text };
+        }
         return (
           <div key={page.id} className="screen-col-wrap">
             <PhoneScreen
@@ -179,6 +192,7 @@ export function ScreenGrid() {
               }}
               onSetInput={(t) => setInput(page.logicalId, t)}
               onSetActions={(a) => setActions(page.logicalId, a)}
+              answer={answer}
             />
 
             {/* The step description belongs to the screen, so it is shown once,

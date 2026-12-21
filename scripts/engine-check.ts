@@ -16,7 +16,8 @@ import { paginateScreen, paginationContext, renderedPagesOf } from "../src/core/
 import { INPUT_PRESETS, presetById } from "../src/core/input-presets";
 import { journeyFromSlides, parseScreen, type SlideData } from "../src/import/pptx-journey";
 import { TEMPLATES, projectFromTemplate } from "../src/templates";
-import { screenCapacity, titleLineCount, titleOf } from "../src/core/character-count";
+import { slideAnswer } from "../src/core/slide-answer";
+import { renderedLineText, screenCapacity, titleLineCount, titleOf } from "../src/core/character-count";
 import { displayLines, numberedItems } from "../src/core/ussd-engine";
 import { optionNumberAt, optionRoutes } from "../src/core/flow-graph";
 import { traverse } from "../src/core/navigation";
@@ -933,6 +934,47 @@ console.log("— open-ended questions —");
     validateProject(till).every((f) => !((f.rule === "unreachable-screen" || f.rule === "multiple-start") && f.screenId === "bad")),
     "the error screen counts as reachable"
   );
+
+  // Navigation codes come from the project settings, not fixed "*", "**", "99".
+  {
+    const st = useProjectStore.getState();
+    st.loadProject(projectFromTemplate("send-money"));
+    const sid = useProjectStore.getState().project.screens[1].id;
+    useProjectStore.getState().selectScreen(sid);
+    useProjectStore.getState().addLines([{ type: "star", text: "* Back" }]);
+    useProjectStore.getState().setNavCode("back", { code: "00" });
+    useProjectStore.getState().setNavCode("next", { code: "98", label: "More" });
+    const p = useProjectStore.getState().project;
+    check(p.settings.nav.back.code === "00", "the Back code can be changed");
+    check(
+      p.screens[1].lines.some((l) => l.type === "star" && l.text === "00 Back"),
+      "Back rows already on screens follow the new code"
+    );
+    check(renderedLineText({ type: "next", text: "More" }, 0) === "98. More", "the Next page row uses its code");
+    check(optionRoutes({ ...p.screens[0], lines: [...p.screens[0].lines, { type: "next", text: "More" }] }).some((r) => r.number === 98), "the Next page code is its option number");
+    const s1 = runSequence(p, ["1", "00"]);
+    check(s1.currentScreenId === p.screens[0].id && s1.status === "active", "the custom Back code goes back instead of exiting");
+    useProjectStore.getState().setNavCode("back", { code: "*" });
+    useProjectStore.getState().setNavCode("next", { code: "99", label: "Next" });
+    check(useProjectStore.getState().project.screens[1].lines.some((l) => l.text === "* Back"), "rows follow the code back again");
+  }
+
+  // Slide answers: the option leading to the next step, the first valid entry.
+  {
+    const sm = projectFromTemplate("send-money");
+    const [menu, phone, , pin] = sm.screens;
+    const a1 = slideAnswer(sm, menu);
+    check(a1?.text === "1" && a1.lineIndex !== null, "a menu slide picks the option leading to the next step");
+    check(slideAnswer(sm, phone)?.text === "0911223344", "a question slide shows its first valid example");
+    check(slideAnswer(sm, pin)?.text === "••••", "a PIN slide is masked");
+    const own = { ...menu, slideAnswer: "3" };
+    check(slideAnswer(sm, own)?.text === "3", "an option chosen by hand is kept");
+    check(slideAnswer(sm, { ...menu, hideAnswer: true }) === null, "a slide can show no answer");
+    check(
+      slideAnswer({ ...sm, settings: { ...sm.settings, showAnswers: false } }, menu) === null,
+      "answers can be turned off for the whole project"
+    );
+  }
 
   // Applying a preset sets the rules but keeps a prompt the designer already wrote.
   useProjectStore.getState().loadProject({ ...createDefaultProject(), screens: [createDefaultScreen(0)] });

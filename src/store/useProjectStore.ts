@@ -7,6 +7,9 @@
  * snapshot before change (undo), apply, re-paginate when content can
  * overflow, and mark the project dirty (autosave subscribes to that flag).
  */
+import { navOf, setActiveNav } from "../core/nav-codes";
+import { navRowTexts } from "../core/pagination";
+import type { NavCode, NavCodes } from "../models/types";
 import { create } from "zustand";
 import type {
   GridRows,
@@ -72,6 +75,9 @@ interface ProjectState {
   selectedLine: ScreenSelection | null;
   saveState: SaveState;
   stickScroll: boolean;
+  /** Set when the open project was just copied from a share link; shows the "your own copy" notice. */
+  sharedCopy: boolean;
+  setSharedCopy: (on: boolean) => void;
   /** Rail visibility — view state only, never part of the project or history. */
   menuOpen: boolean;
   propsOpen: boolean;
@@ -127,6 +133,14 @@ interface ProjectState {
   /** Project-wide menu capacity — content items per page, before nav rows. */
   setMaxMenuItems: (n: number) => void;
   setMaxChoiceLength: (n: number) => void;
+  setShowAnswers: (on: boolean) => void;
+  /**
+   * Changes the code or name of the Back, Home or Next page row. Rows
+   * already on screens that used the old wording are rewritten to match.
+   */
+  setNavCode: (key: keyof NavCodes, patch: Partial<NavCode>) => void;
+  /** The answer a screen's slide shows: a value, "auto" (unset) or "none". */
+  setSlideAnswer: (screenId: string, answer: string) => void;
   /** Which language the editor renders in. */
   setActiveLanguage: (code: string) => void;
   /** Patch one language's encoding / character limit / capacity override. */
@@ -212,6 +226,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     selectedLine: null,
     saveState: "saved",
     stickScroll: false,
+    sharedCopy: false,
+    setSharedCopy: (on) => set({ sharedCopy: on }),
     menuOpen: true,
     propsOpen: true,
     uiMode: loadUiMode(),
@@ -223,6 +239,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const before = get().project;
       const fresh = createDefaultProject(title);
       set({
+        sharedCopy: false,
         project: fresh,
         currentScreenId: fresh.screens[0].id,
         gridPage: 0,
@@ -238,6 +255,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
     loadProject: (p) => {
       set({
+        sharedCopy: false,
         project: cloneProject(p),
         currentScreenId: p.screens[0]?.id ?? "",
         gridPage: 0,
@@ -720,6 +738,56 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       );
     },
 
+    setShowAnswers: (on) => {
+      const before = get().project;
+      if (on === before.settings.showAnswers) return;
+      set((st) =>
+        setProjectDirty(
+          { project: { ...st.project, settings: { ...st.project.settings, showAnswers: on } } },
+          before
+        )
+      );
+    },
+
+    setNavCode: (key, patch) => {
+      const before = get().project;
+      const old = navOf(before);
+      const code = patch.code !== undefined ? patch.code.trim() || old[key].code : old[key].code;
+      const label = patch.label !== undefined ? patch.label.trim() : old[key].label;
+      if (code === old[key].code && label === old[key].label) return;
+      const nav: NavCodes = { ...old, [key]: { code, label } };
+      const from = navRowTexts(old)[key];
+      const to = navRowTexts(nav)[key];
+      const type = key === "next" ? "next" : "star";
+      set((st) => {
+        const project = cloneProject(st.project);
+        project.settings = { ...project.settings, nav };
+        for (const s of project.screens) {
+          for (const l of s.lines) {
+            if (l.type === type && l.text.trim() === from) l.text = to;
+          }
+        }
+        return setProjectDirty({ project }, before);
+      });
+    },
+
+    setSlideAnswer: (screenId, answer) => {
+      const before = get().project;
+      const idx = indexOfScreen(before, screenId);
+      if (idx < 0) return;
+      const v = answer.trim();
+      const hide = v === "none" ? true : undefined;
+      const value = v && v !== "auto" && v !== "none" ? v : undefined;
+      const cur = before.screens[idx];
+      if (cur.hideAnswer === hide && cur.slideAnswer === value) return;
+      set((st) => {
+        const project = cloneProject(st.project);
+        project.screens[idx].hideAnswer = hide;
+        project.screens[idx].slideAnswer = value;
+        return setProjectDirty({ project }, before);
+      });
+    },
+
     setActiveLanguage: (code) => {
       const before = get().project;
       if (code === before.settings.activeLanguage) return;
@@ -930,3 +998,11 @@ export function selectCurrentTitle(state: ProjectState): string {
   const s = selectCurrentScreen(state);
   return s ? titleOf(s) : "";
 }
+
+// Helpers that only see one screen (option numbers, line formatting) read the
+// open project's navigation codes from core/nav-codes. Subscribed here, before
+// any component, so they are current by the time anything re-renders.
+setActiveNav(useProjectStore.getState().project.settings.nav);
+useProjectStore.subscribe((state, prev) => {
+  if (state.project.settings.nav !== prev.project.settings.nav) setActiveNav(state.project.settings.nav);
+});

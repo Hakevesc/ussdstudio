@@ -4,6 +4,7 @@
  * every screen it found is listed for the designer to correct (title, options,
  * question type) or leave out before the project is created.
  */
+import { nextRowText } from "../core/nav-codes";
 import { useState } from "react";
 import type { InputType, USSDLine, USSDProject, USScreen } from "../models/types";
 import { cloneProject } from "../models/types";
@@ -196,7 +197,7 @@ export function ImportReview({ project, source, onCancel, onConfirm }: Props) {
                       )}
                       {footers.map((l, n) => (
                         <li key={"f" + n} className="import-footer">
-                          {l.type === "next" ? "99. " + l.text : l.text}
+                          {l.type === "next" ? nextRowText(l.text) : l.text}
                         </li>
                       ))}
                     </ul>

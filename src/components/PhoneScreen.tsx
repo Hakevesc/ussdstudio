@@ -5,7 +5,7 @@
  * indicator, and can be clicked to open their properties.
  */
 import type { ScreenActions, USScreen } from "../models/types";
-import { NEXT_OPTION_NUMBER } from "../core/character-count";
+import { activeNav } from "../core/nav-codes";
 import { EditableSpan } from "./EditableSpan";
 import { LinkIcon } from "./icons";
 
@@ -30,6 +30,11 @@ interface PhoneScreenProps {
   onSetLineText?: (index: number, text: string) => void;
   onSetInput?: (prompt: string) => void;
   onSetActions?: (actions: ScreenActions) => void;
+  /**
+   * The walk-through answer: the line to highlight as the chosen option and
+   * the text shown in the reply box (see core/slide-answer).
+   */
+  answer?: { line: number | null; text: string } | null;
 }
 
 export function PhoneScreen({
@@ -46,6 +51,7 @@ export function PhoneScreen({
   onSetLineText,
   onSetInput,
   onSetActions,
+  answer = null,
 }: PhoneScreenProps) {
   let n = screen.start;
   const lineEditable = editable && !!onSetLineText;
@@ -92,7 +98,7 @@ export function PhoneScreen({
               numLabel = String(n);
               n += 1;
             } else if (l.type === "next") {
-              numLabel = String(NEXT_OPTION_NUMBER);
+              numLabel = activeNav().next.code;
             }
             const selectable = interactive && (l.type === "item" || l.type === "next");
             const selected = selectedLineIndex === i;
@@ -102,7 +108,8 @@ export function PhoneScreen({
                 className={
                   "linrow" +
                   (l.type === "title" ? " lt" : "") +
-                  (selected ? " selected" : "")
+                  (selected ? " selected" : "") +
+                  (answer?.line === i ? " chosen" : "")
                 }
                 onClick={(e) => {
                   if (!selectable) return;
@@ -122,13 +129,20 @@ export function PhoneScreen({
           })}
         </div>
         <div className="spacer" />
-        <div className="inputline">
-          <EditableSpan
-            className="resp"
-            value={screen.input.prompt}
-            editable={!!onSetInput}
-            onCommit={(v) => onSetInput?.(v)}
-          />
+        <div className={"inputline" + (answer ? " answered" : "")}>
+          {answer ? (
+            // Set from the Properties panel, so it is not edited in place.
+            <span className="resp answer" title="The answer shown on this slide — change it under Slide answer">
+              {answer.text}
+            </span>
+          ) : (
+            <EditableSpan
+              className="resp"
+              value={screen.input.prompt}
+              editable={!!onSetInput}
+              onCommit={(v) => onSetInput?.(v)}
+            />
+          )}
           <div className="cursor" />
         </div>
         <div className="actions">

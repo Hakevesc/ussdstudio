@@ -6,6 +6,7 @@
  * Every validation string here is derived from the same engine the simulator
  * runs, so the spec cannot drift from the behaviour.
  */
+import { navOf } from "../core/nav-codes";
 import type { InputType, USSDProject, USScreen } from "../models/types";
 import { screenCharInfo, type ScreenCharInfo } from "../core/character-counter";
 import { optionRoutes, titleOfScreen } from "../core/flow-graph";
@@ -144,16 +145,17 @@ function transitionsFor(project: USSDProject, screen: USScreen, ids: ScreenIds):
     });
   }
 
+  const nav = navOf(project);
   rows.push({
-    input: "*",
-    condition: "Back",
+    input: nav.back.code,
+    condition: nav.back.label || "Back",
     destination: screen.navigation?.back
       ? label(screen.navigation.back)
       : "Previous screen (session history)",
   });
   rows.push({
-    input: "**",
-    condition: "Home",
+    input: nav.home.code,
+    condition: nav.home.label || "Home",
     destination: screen.navigation?.home ? label(screen.navigation.home) : "Entry screen",
   });
   rows.push({

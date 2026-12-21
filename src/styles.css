@@ -1436,3 +1436,43 @@ body{display:flex;height:100vh;overflow:hidden;background:var(--bg);color:var(--
 .sim-test.ok{background:#ecfdf3;border-color:#a6e9c3;color:#0b7a3e}
 .sim-test.bad{background:#fff1f1;border-color:#ffc9c9;color:#c4262e}
 .sim-test:hover{transform:translateY(-1px)}
+
+/* Walk-through answers on slides: the chosen option in brand red, and the
+   reply box filled with what the user typed. Kept in exports on purpose. */
+.ussd .lines .linrow.chosen{background:#ffe3e3;border-radius:calc(4px * var(--pscale));
+  box-shadow:inset calc(3px * var(--pscale)) 0 0 #e5262f;padding-left:calc(4px * var(--pscale))}
+.ussd .lines .linrow.chosen .lnum,.ussd .lines .linrow.chosen .line{color:#c4161f;font-weight:800}
+.ussd .inputline.answered .resp.answer{color:#c4161f;letter-spacing:.02em}
+
+/* Phone layout: the tester only (App.tsx MobileRunner). */
+.mobile-run{min-height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--text)}
+.mobile-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;
+  background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.mobile-title{display:flex;flex-direction:column;min-width:0}
+.mobile-title strong{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mobile-title span{font-size:12px;color:var(--text-dim)}
+.mobile-run .simulator.sim-mobile{flex:1;padding:12px;height:auto;overflow:visible}
+.sim-mobile .sim-top-bar{justify-content:center}
+.sim-mobile .sim-header-right{flex-wrap:wrap;justify-content:center;gap:6px}
+.sim-mobile .sim-body{display:block;height:auto}
+.sim-mobile .sim-stage{width:100%;max-width:none;margin:0}
+.sim-mobile .sim-phone{width:100%}
+.sim-mobile .sim-options{grid-template-columns:1fr}
+.sim-mobile .sim-input-row input{font-size:16px}
+
+/* Settings → Navigation codes: Back / Home / Next page, code and name. */
+.navcodes{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
+.navcodes-head,.navcodes-row{display:grid;grid-template-columns:72px 56px 1fr;gap:6px;align-items:center}
+.navcodes-head span{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-dim)}
+.navcodes-row>span{font-size:12.5px;color:var(--text-dim)}
+.navcodes-row .opt-input{width:100%;min-width:0;box-sizing:border-box}
+
+/* "Your own copy" notice after opening a share link (App.tsx SharedCopyNotice). */
+.shared-notice{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:60;
+  display:flex;align-items:center;gap:14px;max-width:min(640px,calc(100vw - 24px));
+  padding:12px 14px 12px 16px;border-radius:12px;background:#1f2430;color:#f3f5f9;
+  box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:13px;line-height:1.45}
+.shared-notice strong{color:#fff}
+.shared-notice button{flex-shrink:0;border:0;border-radius:8px;padding:7px 12px;background:#e5262f;
+  color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.mobile-run .shared-notice{bottom:16px}

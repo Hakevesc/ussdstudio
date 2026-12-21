@@ -355,5 +355,26 @@ export function journeyFromSlides(slides: SlideData[]): USSDProject {
     project.settings.activeLanguage = code;
   }
 
+  // Take the deck's own Back / Home codes ("00 Back", "0 Main menu") as the
+  // project's, so the footer buttons and the simulator match the journey.
+  const footers = project.screens.flatMap((s) => s.lines.filter((l) => l.type === "star").map((l) => l.text));
+  const nav = { ...project.settings.nav };
+  for (const [key, words] of [
+    ["back", /^(back|previous|prev)$/i],
+    ["home", /^(home|main menu|menu)$/i],
+  ] as const) {
+    const counts = new Map<string, number>();
+    for (const f of footers) {
+      const m = FOOTER.exec(f.trim());
+      if (m && words.test(m[2].trim())) counts.set(m[1] + "|" + m[2].trim(), (counts.get(m[1] + "|" + m[2].trim()) ?? 0) + 1);
+    }
+    const top = [...counts.entries()].sort((x, y) => y[1] - x[1])[0];
+    if (top) {
+      const [c, label] = top[0].split("|");
+      nav[key] = { code: c, label };
+    }
+  }
+  project.settings.nav = nav;
+
   return project;
 }

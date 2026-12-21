@@ -31,6 +31,7 @@ async function openSharedProject(): Promise<boolean> {
     if (!shared) return false;
     await saveProject(shared);
     useProjectStore.getState().loadProject(shared);
+    useProjectStore.getState().setSharedCopy(true);
     return true;
   } catch (err) {
     console.error("Could not open the share link:", err);

@@ -6,6 +6,7 @@
  *
  * Simulator state lives here — running a session never touches the project.
  */
+import { navOf } from "../core/nav-codes";
 import { useEffect, useRef, useState } from "react";
 import type React from "react";
 import type { TestCase, USScreen } from "../models/types";
@@ -164,7 +165,11 @@ const STATUS: Record<USSDSession["status"], { label: string; Icon: (p: IconProps
   timeout: { label: "Timeout", Icon: ClockIcon },
 };
 
-export function Simulator() {
+/**
+ * `mobile` is the phone-only tester: the screen, its answers and the session
+ * buttons, without the transcript, device styles or test suites.
+ */
+export function Simulator({ mobile = false }: { mobile?: boolean } = {}) {
   // The simulator walks what a caller would actually see, so it runs against
   // the *rendered* flow: pagination pages are real destinations here, and
   // "99. Next" moves onto page 2 the way it would on a handset. Memoised on the
@@ -220,9 +225,9 @@ export function Simulator() {
         action.kind === "input"
           ? action.value
           : action.kind === "back"
-            ? "*"
+            ? navOf(project).back.code
             : action.kind === "home"
-              ? "**"
+              ? navOf(project).home.code
               : "0";
       setRecorded((r) => [...r, token]);
     }
@@ -285,8 +290,9 @@ export function Simulator() {
   const active = session.status === "active";
 
   return (
-    <div className="simulator">
+    <div className={"simulator" + (mobile ? " sim-mobile" : "")}>
       <div className="sim-top-bar">
+        {!mobile && (
         <div className="sim-header-box sim-header-left">
           <span className={"sim-status sim-status-" + session.status}>
             {(() => {
@@ -309,6 +315,7 @@ export function Simulator() {
             Screen: {current ? (current.id.length > 16 ? current.id.slice(0, 14) + "…" : current.id) : "—"}
           </span>
         </div>
+        )}
 
         <div className="sim-header-box sim-header-right">
           <button className="sim-btn" onClick={restart}>
@@ -331,6 +338,8 @@ export function Simulator() {
             <PowerOffIcon size={14} />
             Exit
           </button>
+          {!mobile && (
+          <>
           <span className="sim-sep" />
           <div className="view-tabs">
             <button
@@ -362,6 +371,8 @@ export function Simulator() {
             <FlaskIcon size={14} />
             Tests
           </button>
+          </>
+          )}
         </div>
       </div>
 
@@ -476,6 +487,7 @@ export function Simulator() {
           )}
         </div>
 
+        {!mobile && (
         <div className="sim-session">
           <p className="panel-title">Session</p>
 
@@ -649,6 +661,7 @@ export function Simulator() {
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );

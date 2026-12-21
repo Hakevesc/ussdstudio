@@ -5,6 +5,7 @@
  * The project is the DESIGN; a session is ONE PERSON using that design.
  * A session never mutates the project.
  */
+import { navOf } from "./nav-codes";
 import type { InputType, USSDProject, USScreen } from "../models/types";
 import { optionRoutes, screenById, titleOfScreen } from "./flow-graph";
 
@@ -214,16 +215,36 @@ export function stepSimulation(
       if (!screen) return session;
       const value = action.value.trim();
 
-      // Engine-level nav tokens: "00" exit, "0" exit (unless an option is
-      // numbered 0), "*" back, "**" home. A screen can opt out of the exit
-      // tokens with navigation.exit === false.
+      // Engine-level nav tokens: the project's Back and Home codes ("*" and
+      // "**" unless changed in Settings) come first, so a flow that uses
+      // "00" for Back still goes back. Then "00" exit, and "0" exit unless
+      // an option is numbered 0. A screen can opt out of the exit tokens
+      // with navigation.exit === false.
+      const nav = navOf(project);
+      if (value === nav.back.code) return stepSimulation(project, session, { kind: "back" });
+      if (value === nav.home.code) return stepSimulation(project, session, { kind: "home" });
+      // A next-page code that is not a number ("#") still turns the page.
+      if (value === nav.next.code && !/^\d+$/.test(value)) {
+        const next = optionRoutes(screen).find((r) => r.type === "next" && r.target);
+        if (next?.target) {
+          return {
+            ...session,
+            currentScreenId: next.target,
+            history: [...session.history, screen.id],
+            lastError: undefined,
+            log: [
+              ...session.log,
+              { kind: "type", text: "> " + value },
+              { kind: "screen", text: "📱 " + titleOfScreen(screenById(project, next.target)) },
+            ],
+          };
+        }
+      }
       const canExit = screen.navigation?.exit !== false;
       if (value === "00" && canExit) return stepSimulation(project, session, { kind: "exit" });
       if (value === "0" && canExit && !optionRoutes(screen).some((r) => r.number === 0)) {
         return stepSimulation(project, session, { kind: "exit" });
       }
-      if (value === "*") return stepSimulation(project, session, { kind: "back" });
-      if (value === "**") return stepSimulation(project, session, { kind: "home" });
 
       // Numbered option?
       if (/^\d+$/.test(value)) {

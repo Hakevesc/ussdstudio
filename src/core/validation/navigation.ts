@@ -2,6 +2,7 @@
  * core/validation/navigation.ts
  * Navigation rules: self-loops, circular paths, trapped screens, exit.
  */
+import { footerText, navOf } from "../nav-codes";
 import type { USSDProject } from "../../models/types";
 import { optionRoutes, titleOfScreen } from "../flow-graph";
 import type { ValidationFinding } from "./types";
@@ -100,7 +101,7 @@ export function navigationRules(project: USSDProject): ValidationFinding[] {
       severity: "warning",
       rule: "no-back",
       screenId: s.id,
-      message: `Screen “${titleOfScreen(s)}” offers no way back — callers can only go deeper. Add a “* Back” line or set a Back target.`,
+      message: `Screen “${titleOfScreen(s)}” offers no way back — callers can only go deeper. Add a “${footerText(navOf(project).back.code, navOf(project).back.label)}” line or set a Back target.`,
     });
   }
 

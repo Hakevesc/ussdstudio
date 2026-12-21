@@ -5,6 +5,8 @@
 import { useEffect, useState } from "react";
 import type { USSDLine } from "../models/types";
 import { useProjectStore } from "../store/useProjectStore";
+import { navOf, nextRowText } from "../core/nav-codes";
+import { navRowTexts } from "../core/pagination";
 import { FileTextIcon, TrashIcon } from "./icons";
 
 export function FooterCodes() {
@@ -13,6 +15,8 @@ export function FooterCodes() {
   const screens = useProjectStore((s) => s.project.screens);
   const rowsPerSlide = useProjectStore((s) => s.project.settings.rowsPerSlide);
   const setScreenDescription = useProjectStore((s) => s.setScreenDescription);
+  const nav = useProjectStore((s) => navOf(s.project));
+  const text = navRowTexts(nav);
 
   const screen = screens.find((s) => s.id === currentScreenId);
   const hasDescription = Boolean(screen?.description && screen.description.trim() !== "");
@@ -50,14 +54,15 @@ export function FooterCodes() {
     <div className="footWrap">
       <p className="footLbl">Footer / Nav Codes</p>
       <div className="footRow">
-        <button className="dark" onClick={add({ type: "star", text: "* Back" })}>
-          * Back
+        {/* Codes and names come from Settings → Navigation codes. */}
+        <button className="dark" title="Add a Back row" onClick={add({ type: "star", text: text.back })}>
+          {text.back}
         </button>
-        <button className="dark" onClick={add({ type: "star", text: "** Home" })}>
-          ** Home
+        <button className="dark" title="Add a Home row" onClick={add({ type: "star", text: text.home })}>
+          {text.home}
         </button>
-        <button className="dark" onClick={add({ type: "next", text: "Next page" })}>
-          99. Next page
+        <button className="dark" title="Add a Next page row" onClick={add({ type: "next", text: text.next })}>
+          {nextRowText(text.next, nav)}
         </button>
       </div>
 

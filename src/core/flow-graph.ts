@@ -5,6 +5,7 @@
  */
 import type { USSDProject, USScreen, USSDLine } from "../models/types";
 import { titleOf } from "./character-count";
+import { nextNumber } from "./nav-codes";
 
 export interface OptionRoute {
   lineIndex: number;
@@ -43,7 +44,7 @@ export function optionRoutes(screen: USScreen): OptionRoute[] {
   });
   screen.lines.forEach((l, i) => {
     if (l.type !== "next") return;
-    routes.push({ lineIndex: i, number: 99, label: l.text, target: l.target, type: "next" });
+    routes.push({ lineIndex: i, number: nextNumber(), label: l.text, target: l.target, type: "next" });
   });
   return routes;
 }

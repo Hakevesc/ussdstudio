@@ -4,6 +4,7 @@
  * validator. A phone screen shows 10 "rows" total; every wrapped title line
  * consumes one row.
  */
+import { nextRowText } from "./nav-codes";
 import type { USSDLine, USScreen } from "../models/types";
 
 export const CHARS_PER_TITLE_LINE = 34;
@@ -18,7 +19,7 @@ export function isFooterLine(l: USSDLine): boolean {
   return l.type === "star" || l.type === "next";
 }
 
-/** The option number a "next page" row answers to. */
+/** The default option number of a "next page" row; projects can change it (core/nav-codes). */
 export const NEXT_OPTION_NUMBER = 99;
 
 /**
@@ -31,7 +32,7 @@ export const NEXT_OPTION_NUMBER = 99;
  */
 export function renderedLineText(l: USSDLine, number: number): string {
   if (l.type === "item") return number + ". " + l.text;
-  if (l.type === "next") return NEXT_OPTION_NUMBER + ". " + l.text;
+  if (l.type === "next") return nextRowText(l.text);
   return l.text;
 }
 

@@ -888,6 +888,20 @@
       "autoBack": true,
       "autoHome": false,
       "numbering": "continue"
+    },
+    "nav": {
+      "back": {
+        "code": "00",
+        "label": "Back"
+      },
+      "home": {
+        "code": "**",
+        "label": "Home"
+      },
+      "next": {
+        "code": "99",
+        "label": "More"
+      }
     }
   }
 }

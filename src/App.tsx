@@ -3,7 +3,7 @@
  * Application shell: toolbar, sidebar, center content (Screens grid or Flow
  * canvas), optional Properties rail, and fixed bottom navigation.
  */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { BottomNav } from "./components/BottomNav";
 import { EditableSpan } from "./components/EditableSpan";
 import { FlowCanvas } from "./components/FlowCanvas";
@@ -38,8 +38,71 @@ function useKeyboardShortcuts() {
   }, []);
 }
 
+/** Phones get the tester; the editor needs a desk-sized screen. */
+const MOBILE_QUERY = "(max-width: 760px)";
+
+function useIsMobile(): boolean {
+  const [mobile, setMobile] = useState(
+    () => typeof window !== "undefined" && window.matchMedia(MOBILE_QUERY).matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(MOBILE_QUERY);
+    const on = () => setMobile(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return mobile;
+}
+
+/**
+ * The phone layout: the flow runs straight away, screen and reply box only,
+ * so a shared link can be tried on a handset.
+ */
+/**
+ * Shown after a share link is opened: the recipient is working on a copy that
+ * lives in their own browser, so nothing they change reaches the sender.
+ */
+function SharedCopyNotice() {
+  const on = useProjectStore((s) => s.sharedCopy);
+  const setSharedCopy = useProjectStore((s) => s.setSharedCopy);
+  if (!on) return null;
+  return (
+    <div className="shared-notice" role="status">
+      <span>
+        <strong>This is your own copy.</strong> Your edits are saved in this browser only — the
+        person who shared it won't see them. To send your version back, use File → Copy share link.
+      </span>
+      <button onClick={() => setSharedCopy(false)} aria-label="Dismiss">
+        Got it
+      </button>
+    </div>
+  );
+}
+
+function MobileRunner({ onOpenEditor }: { onOpenEditor: () => void }) {
+  const title = useProjectStore((s) => s.project.title);
+  const code = useProjectStore((s) => s.project.settings.ussdCode);
+  return (
+    <div className="mobile-run">
+      <header className="mobile-bar">
+        <div className="mobile-title">
+          <strong>{title || "Untitled flow"}</strong>
+          {code && <span>{code}</span>}
+        </div>
+        <button className="sim-btn" onClick={onOpenEditor}>
+          Editor
+        </button>
+      </header>
+      <SharedCopyNotice />
+      <Simulator mobile />
+    </div>
+  );
+}
+
 export default function App() {
   useKeyboardShortcuts();
+  const isMobile = useIsMobile();
+  const [editorOnPhone, setEditorOnPhone] = useState(false);
 
   const ratio = useProjectStore((s) => s.project.settings.ratio);
   const title = useProjectStore((s) => s.project.title);
@@ -65,6 +128,10 @@ export default function App() {
   // Collapsed rails shrink to a thin strip (.g-left-collapsed / .g-right-collapsed)
   // so the panel is always one click away from coming back.
   const showProps = view === "screens" && propsOpen;
+
+  if (isMobile && !editorOnPhone) {
+    return <MobileRunner onOpenEditor={() => setEditorOnPhone(true)} />;
+  }
 
   return (
     <div
@@ -123,6 +190,7 @@ export default function App() {
         )
       ) : null}
       <BottomNav />
+      <SharedCopyNotice />
     </div>
   );
 }
