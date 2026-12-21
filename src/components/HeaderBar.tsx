@@ -11,7 +11,7 @@ import { normalizeProject } from "../models/types";
 import { EXPORT_MENU, exportCurrentProject, type ExportFormat } from "../export";
 import { downloadBlob, slugify } from "../export/download";
 import { listProjects, saveProject } from "../storage/project-storage";
-import { shareLinkFor } from "../storage/share-link";
+import { shortShareLinkFor } from "../storage/share-link";
 import { readPptxSlides } from "../import/pptx-reader";
 import { journeyFromSlides } from "../import/pptx-journey";
 import { TEMPLATES, projectFromTemplate } from "../templates";
@@ -140,7 +140,7 @@ export function HeaderBar() {
 
   const [linkCopied, setLinkCopied] = useState(false);
   const doCopyShareLink = async () => {
-    const url = await shareLinkFor(useProjectStore.getState().project);
+    const url = await shortShareLinkFor(useProjectStore.getState().project);
     try {
       await navigator.clipboard.writeText(url);
       setLinkCopied(true);

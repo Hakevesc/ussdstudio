@@ -27,13 +27,53 @@ function fromBase64Url(s: string): Uint8Array {
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
 
-export async function shareLinkFor(project: USSDProject): Promise<string> {
+/** The project packed for sharing: compressed JSON, base64url. */
+async function sharePayload(project: USSDProject): Promise<string> {
   // Undo history and timestamps are local; the design itself is what travels.
   const { updatedAt: _updatedAt, ...design } = project;
   const json = new TextEncoder().encode(JSON.stringify(design));
-  const packed = await pipe(json, new CompressionStream("deflate-raw"));
-  const base = location.origin + location.pathname;
-  return base + PREFIX + toBase64Url(packed);
+  return toBase64Url(await pipe(json, new CompressionStream("deflate-raw")));
+}
+
+/** A self-contained link: the whole project rides in the #fragment. */
+export async function shareLinkFor(project: USSDProject): Promise<string> {
+  return location.origin + "/" + PREFIX + (await sharePayload(project));
+}
+
+/** Short links look like /s/k3f9x2b (see api/share.ts). */
+const SHORT_PATH = /^\/s\/([A-Za-z0-9]{6,12})\/?$/;
+
+/**
+ * A short link (…/s/k3f9x2b): the packed project is stored by api/share and
+ * the link names it. Falls back to the long link when the service cannot be
+ * reached (offline, or the local dev server, which has no /api).
+ */
+export async function shortShareLinkFor(project: USSDProject): Promise<string> {
+  const payload = await sharePayload(project);
+  try {
+    const res = await fetch("/api/share", { method: "POST", body: payload });
+    if (res.ok) {
+      const { id } = (await res.json()) as { id?: string };
+      if (id) return location.origin + "/s/" + id;
+    }
+  } catch {
+    // fall through to the long link
+  }
+  return location.origin + "/" + PREFIX + payload;
+}
+
+/** The short-link id in a path, or null when the path is not a short link. */
+export function shortIdFromPath(path: string): string | null {
+  return SHORT_PATH.exec(path)?.[1] ?? null;
+}
+
+/** The project a short link names, as a fresh copy. Throws when it is unknown or damaged. */
+export async function projectFromShortId(id: string): Promise<USSDProject> {
+  const res = await fetch("/api/share?id=" + encodeURIComponent(id));
+  if (!res.ok) throw new Error("This share link was not found.");
+  const project = await projectFromHash(PREFIX + (await res.text()).trim());
+  if (!project) throw new Error("This share link is damaged.");
+  return project;
 }
 
 /**

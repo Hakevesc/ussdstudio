@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { initAutosave } from "./storage/autosave";
 import { getLastProject, saveProject } from "./storage/project-storage";
-import { projectFromHash } from "./storage/share-link";
+import { projectFromHash, projectFromShortId, shortIdFromPath } from "./storage/share-link";
 import { useProjectStore } from "./store/useProjectStore";
 import "./styles.css";
 
@@ -26,8 +26,9 @@ initAutosave();
  * refresh does not import it a second time.
  */
 async function openSharedProject(): Promise<boolean> {
+  const shortId = shortIdFromPath(location.pathname);
   try {
-    const shared = await projectFromHash(location.hash);
+    const shared = shortId ? await projectFromShortId(shortId) : await projectFromHash(location.hash);
     if (!shared) return false;
     await saveProject(shared);
     useProjectStore.getState().loadProject(shared);
@@ -35,10 +36,17 @@ async function openSharedProject(): Promise<boolean> {
     return true;
   } catch (err) {
     console.error("Could not open the share link:", err);
-    alert("This share link could not be opened. It may have been cut off when it was copied.");
+    alert(
+      shortId
+        ? "This share link could not be opened. Check that it was copied in full, or ask for a new one."
+        : "This share link could not be opened. It may have been cut off when it was copied."
+    );
     return false;
   } finally {
-    if (location.hash.startsWith("#share=")) {
+    // Leave the address bar on the app itself, so a reload opens the copy
+    // rather than making another one.
+    if (shortId) history.replaceState(null, "", "/");
+    else if (location.hash.startsWith("#share=")) {
       history.replaceState(null, "", location.pathname + location.search);
     }
   }
