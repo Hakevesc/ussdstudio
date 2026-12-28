@@ -1476,3 +1476,10 @@ body{display:flex;height:100vh;overflow:hidden;background:var(--bg);color:var(--
 .shared-notice button{flex-shrink:0;border:0;border-radius:8px;padding:7px 12px;background:#e5262f;
   color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .mobile-run .shared-notice{bottom:16px}
+
+/* Run view: save the session so far as an MP4 (export/video). */
+.sim-save-video{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:16px;
+  padding:10px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);
+  color:var(--text);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.sim-save-video:hover:not(:disabled){border-color:var(--blue)}
+.sim-save-video:disabled{opacity:.7;cursor:default}

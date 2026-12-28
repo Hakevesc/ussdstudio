@@ -23,6 +23,7 @@ import { renderedProject } from "../core/pagination";
 import { useProjectStore } from "../store/useProjectStore";
 import { displayLines } from "../core/ussd-engine";
 import { presetById } from "../core/input-presets";
+import { exportVideo } from "../export/video";
 import { useReplyKeys } from "./use-reply-keys";
 import { PhoneClassic } from "./PhoneClassic";
 import { PhoneSmart } from "./PhoneSmart";
@@ -141,6 +142,7 @@ import {
   CheckIcon,
   CircleIcon,
   ClockIcon,
+  DownloadIcon,
   FlaskIcon,
   HomeIcon,
   PlayIcon,
@@ -190,6 +192,9 @@ export function Simulator({ mobile = false }: { mobile?: boolean } = {}) {
   const [suiteResult, setSuiteResult] = useState<TestSuiteResult | null>(null);
   const [recording, setRecording] = useState(false);
   const [recorded, setRecorded] = useState<string[]>([]);
+  // Everything done since the session started, so it can be saved as a video.
+  const [trail, setTrail] = useState<SimAction[]>([]);
+  const [videoDone, setVideoDone] = useState<number | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
 
   const current = session.currentScreenId ? screenById(project, session.currentScreenId) : undefined;
@@ -205,6 +210,7 @@ export function Simulator({ mobile = false }: { mobile?: boolean } = {}) {
     setSuiteResult(null);
     setRecording(false);
     setRecorded([]);
+    setTrail([]);
   }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -231,6 +237,7 @@ export function Simulator({ mobile = false }: { mobile?: boolean } = {}) {
               : "0";
       setRecorded((r) => [...r, token]);
     }
+    setTrail((t) => [...t, action]);
     setSession((s) => stepSimulation(project, s, action));
   };
 
@@ -247,6 +254,19 @@ export function Simulator({ mobile = false }: { mobile?: boolean } = {}) {
     setSuiteResult(null);
     setRecording(false);
     setRecorded([]);
+    setTrail([]);
+  };
+
+  const saveVideo = async () => {
+    setVideoDone(0);
+    try {
+      await exportVideo(authored, setVideoDone, trail);
+    } catch (err) {
+      console.error("Video failed:", err);
+      alert("The video could not be made: " + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setVideoDone(null);
+    }
   };
 
   const addManualTest = () => {
@@ -484,6 +504,17 @@ export function Simulator({ mobile = false }: { mobile?: boolean } = {}) {
                 </div>
               )}
             </div>
+          )}
+          {trail.length > 0 && (
+            <button
+              className="sim-save-video"
+              disabled={videoDone !== null}
+              title="Save the steps you just took as an MP4 video"
+              onClick={() => void saveVideo()}
+            >
+              <DownloadIcon size={14} />
+              {videoDone === null ? "Save these steps as a video" : `Making the video… ${Math.round(videoDone * 100)}%`}
+            </button>
           )}
         </div>
 

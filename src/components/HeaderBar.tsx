@@ -70,6 +70,8 @@ export function HeaderBar() {
   const [openSavedSubmenu, setOpenSavedSubmenu] = useState(false);
   const [dlOpen, setDlOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Share of a video made so far, while one is being made. */
+  const [progress, setProgress] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const fileMenuRef = useRef<HTMLDivElement>(null);
   const dlMenuRef = useRef<HTMLDivElement>(null);
@@ -80,12 +82,13 @@ export function HeaderBar() {
     setDlOpen(false);
     setBusy(true);
     try {
-      await exportCurrentProject(format);
+      await exportCurrentProject(format, setProgress);
     } catch (err) {
       console.error("Export failed:", err);
       alert("Export failed: " + (err instanceof Error ? err.message : String(err)));
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   };
 
@@ -371,7 +374,7 @@ export function HeaderBar() {
             }}
           >
             <DownloadIcon size={14} />
-            Download
+            {progress === null ? "Download" : `Video ${Math.round(progress * 100)}%`}
             <ChevronDownIcon size={12} />
           </button>
           {dlOpen && (

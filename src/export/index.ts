@@ -14,6 +14,7 @@ import { exportPng } from "./png";
 import { exportPdf } from "./pdf";
 import { exportPpt } from "./ppt";
 import { exportWord } from "./word";
+import { exportVideo } from "./video";
 import { fullSpecHtml, sectionHtml, testsHtml } from "./spec-html";
 import { buildSpecPdf } from "./spec-pdf";
 
@@ -24,6 +25,7 @@ export type ExportFormat =
   | "pdf"
   | "png"
   | "word"
+  | "video"
   | "spec-html"
   | "spec-pdf"
   | "spec-word"
@@ -42,6 +44,7 @@ export const EXPORT_MENU: Array<{ group: ExportGroup; items: Array<{ format: Exp
       { format: "pdf", label: "PDF" },
       { format: "png", label: "PNG" },
       { format: "word", label: "Word" },
+      { format: "video", label: "Video (MP4)" },
     ],
   },
   {
@@ -76,7 +79,10 @@ export function isExportBusy(): boolean {
   return busy;
 }
 
-export async function exportCurrentProject(format: ExportFormat): Promise<void> {
+export async function exportCurrentProject(
+  format: ExportFormat,
+  onProgress?: (done: number) => void
+): Promise<void> {
   if (busy) return;
   busy = true;
   try {
@@ -97,6 +103,9 @@ export async function exportCurrentProject(format: ExportFormat): Promise<void> 
         break;
       case "word":
         await exportWord(project);
+        break;
+      case "video":
+        await exportVideo(project, onProgress);
         break;
 
       case "spec-html":

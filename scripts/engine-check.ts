@@ -17,6 +17,7 @@ import { INPUT_PRESETS, presetById } from "../src/core/input-presets";
 import { journeyFromSlides, parseScreen, type SlideData } from "../src/import/pptx-journey";
 import { TEMPLATES, projectFromTemplate } from "../src/templates";
 import { slideAnswer } from "../src/core/slide-answer";
+import { walkActions, walkSlides } from "../src/core/walkthrough";
 import { renderedLineText, screenCapacity, titleLineCount, titleOf } from "../src/core/character-count";
 import { displayLines, numberedItems } from "../src/core/ussd-engine";
 import { optionNumberAt, optionRoutes } from "../src/core/flow-graph";
@@ -957,6 +958,29 @@ console.log("— open-ended questions —");
     useProjectStore.getState().setNavCode("back", { code: "*" });
     useProjectStore.getState().setNavCode("next", { code: "99", label: "Next" });
     check(useProjectStore.getState().project.screens[1].lines.some((l) => l.text === "* Back"), "rows follow the code back again");
+  }
+
+  // Video walk-through: the slides' path, and a session taken in Run.
+  {
+    const sm = projectFromTemplate("send-money")!;
+    const auto = walkSlides(sm);
+    check(auto.map((w) => w.reply).join("|") === "*127#|1|0911223344|250|••••|", "the video dials, answers every screen and ends on the last one");
+    check(auto[1].action === "Choose Send Money" && auto[1].line === 1, "a menu step names and marks the chosen option");
+    const hidden = { ...sm, settings: { ...sm.settings, showAnswers: false } };
+    check(walkSlides(hidden).length === auto.length, "hidden slide answers do not stop the video");
+    const run = walkActions(sm, [{ kind: "input", value: "1" }, { kind: "input", value: "12" }, { kind: "back" }]);
+    check(run.length === 5 && !!run[2].error && run[3].action === "Go back" && run[4].screen?.id === "sm-menu", "a run keeps its rejected entries and steps back");
+    const quit = walkActions(sm, [{ kind: "input", value: "1" }, { kind: "input", value: "00" }]);
+    check(quit.length === 3 && quit[2].action === "End the session", "leaving the session is named as such");
+    const long = createDefaultProject("Long");
+    long.screens = [
+      { ...createDefaultScreen(1), id: "m", lines: [{ type: "title", text: "Pick" }, ...Array.from({ length: 15 }, (_, i) => ({ type: "item" as const, text: "Bank " + (i + 1), target: i === 14 ? "end" : undefined }))] },
+      { ...createDefaultScreen(1), id: "end", lines: [{ type: "title", text: "Done" }] },
+    ];
+    const paged = walkSlides(long);
+    check(paged[1].reply === "99" && paged[paged.length - 2].reply === "15" && paged[paged.length - 1].screen?.id === "end", "the video turns pages to reach an option further on");
+    long.screens[1] = { ...long.screens[1], lines: [{ type: "title", text: "Again" }, { type: "item", text: "Loop", target: "m" }], slideAnswer: "1" };
+    check(walkSlides(long).length < 12, "a flow that loops still ends");
   }
 
   // Slide answers: the option leading to the next step, the first valid entry.
