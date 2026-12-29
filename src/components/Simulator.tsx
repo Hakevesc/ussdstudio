@@ -7,7 +7,7 @@
  * Simulator state lives here — running a session never touches the project.
  */
 import { navOf } from "../core/nav-codes";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import type React from "react";
 import type { TestCase, USScreen } from "../models/types";
 import { optionRoutes, screenById, titleOfScreen } from "../core/flow-graph";
@@ -23,6 +23,8 @@ import { renderedProject } from "../core/pagination";
 import { useProjectStore } from "../store/useProjectStore";
 import { displayLines } from "../core/ussd-engine";
 import { presetById } from "../core/input-presets";
+import { flowProject } from "../core/flows";
+import { FlowPicker } from "./FlowPicker";
 import { VideoDialog } from "./VideoDialog";
 import { createPortal } from "react-dom";
 import { useReplyKeys } from "./use-reply-keys";
@@ -177,7 +179,12 @@ export function Simulator({ mobile = false }: { mobile?: boolean } = {}) {
   // the *rendered* flow: pagination pages are real destinations here, and
   // "99. Next" moves onto page 2 the way it would on a handset. Memoised on the
   // authored project, so this stays referentially stable between renders.
-  const authored = useProjectStore((s) => s.project);
+  const whole = useProjectStore((s) => s.project);
+  const activeFlowId = useProjectStore((s) => s.activeFlowId);
+  const setActiveFlow = useProjectStore((s) => s.setActiveFlow);
+  const flow = whole.flows?.find((f) => f.id === activeFlowId);
+  // Running a flow follows its links, so the same option can lead elsewhere.
+  const authored = useMemo(() => (flow ? { ...flowProject(whole, flow), title: flow.name } : whole), [whole, flow]);
   const project = renderedProject(authored);
   const ussdCode = project.settings.ussdCode ?? "*805#";
 
@@ -212,7 +219,7 @@ export function Simulator({ mobile = false }: { mobile?: boolean } = {}) {
     setRecording(false);
     setRecorded([]);
     setTrail([]);
-  }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [project.id, flow?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const el = logRef.current;
@@ -329,6 +336,12 @@ export function Simulator({ mobile = false }: { mobile?: boolean } = {}) {
             Screen: {current ? (current.id.length > 16 ? current.id.slice(0, 14) + "…" : current.id) : "—"}
           </span>
         </div>
+        )}
+
+        {!!whole.flows?.length && (
+          <div className="sim-header-box sim-flow-box">
+            <FlowPicker flows={whole.flows} value={flow?.id ?? null} onChange={setActiveFlow} wholeLabel="All screens" />
+          </div>
         )}
 
         <div className="sim-header-box sim-header-right">

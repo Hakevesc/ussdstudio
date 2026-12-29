@@ -4,6 +4,7 @@
  * screens, dead ends, duplicate option labels, pagination spill.
  */
 import type { USSDProject } from "../../models/types";
+import { flowSteps } from "../flows";
 import { optionRoutes, outboundEdges, screenById, titleOfScreen } from "../flow-graph";
 import type { ValidationFinding } from "./types";
 
@@ -70,6 +71,12 @@ export function structuralRules(project: USSDProject): ValidationFinding[] {
     list.push(e.to);
     adjacency.set(e.from, list);
   }
+  // A flow leads where the links may not, so its screens can be reached too.
+  for (const flow of project.flows ?? []) {
+    flowSteps(project, flow).forEach((step, i, steps) => {
+      if (i > 0) adjacency.set(steps[i - 1].screen, [...(adjacency.get(steps[i - 1].screen) ?? []), step.screen]);
+    });
+  }
   const reachable = new Set<string>();
   const stack = [root.id];
   while (stack.length) {
@@ -91,7 +98,7 @@ export function structuralRules(project: USSDProject): ValidationFinding[] {
   }
 
   // --- Multiple entry points ---
-  const inbound = new Set(outboundEdges(project).map((e) => e.to));
+  const inbound = new Set([...adjacency.values()].flat());
   const entryPoints = logical.filter((s) => !inbound.has(s.id));
   if (entryPoints.length > 1) {
     for (const s of entryPoints) {

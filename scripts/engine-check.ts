@@ -17,7 +17,8 @@ import { INPUT_PRESETS, presetById } from "../src/core/input-presets";
 import { journeyFromSlides, parseScreen, type SlideData } from "../src/import/pptx-journey";
 import { TEMPLATES, projectFromTemplate } from "../src/templates";
 import { slideAnswer } from "../src/core/slide-answer";
-import { walkActions, walkSlides } from "../src/core/walkthrough";
+import { findFlows, flowProject, followLinks } from "../src/core/flows";
+import { walkActions, walkFlow, walkSlides } from "../src/core/walkthrough";
 import { renderedLineText, screenCapacity, titleLineCount, titleOf } from "../src/core/character-count";
 import { displayLines, numberedItems } from "../src/core/ussd-engine";
 import { optionNumberAt, optionRoutes } from "../src/core/flow-graph";
@@ -1074,6 +1075,51 @@ console.log("— PowerPoint journey import —");
     check(p.screens.length > 0 && validateProject(p).every((f) => f.severity !== "error"),
       "template " + t.id + " loads without errors");
   }
+}
+
+{
+  console.log("\nNamed flows");
+  const mtl = projectFromTemplate("merchant-term-loan")!;
+  const flows = mtl.flows ?? [];
+  const before = JSON.stringify(mtl.screens);
+  check(flows.length === 15, "Merchant Term Loan comes with its 15 flows");
+  for (const f of flows) {
+    const steps = walkFlow(mtl, f);
+    const end = f.steps[f.steps.length - 1].screen;
+    check(
+      steps.length === f.steps.length + 1 && steps[steps.length - 1].screen?.id === end && !steps.some((s) => s.error),
+      `flow "${f.name}" plays from dialling to its own last screen`
+    );
+  }
+  const covered = new Set(flows.flatMap((f) => f.steps.map((s) => s.screen)));
+  check(mtl.screens.every((s) => covered.has(s.id)), "together the Merchant flows show every screen");
+  check(JSON.stringify(mtl.screens) === before, "a flow leaves the project's own links alone");
+
+  const repay = flows.find((f) => f.name === "Repay Loan")!;
+  const run = walkActions(flowProject(mtl, repay), [{ kind: "input", value: "4" }, { kind: "input", value: "3" }]);
+  check(run[run.length - 1].screen?.id === "mtl-21", "running a flow follows it where the links do not lead");
+
+  const names = findFlows(mtl).map((f) => f.name).join();
+  check(names === "Loans,Stock Finance,Working Capital,Repay Loan,Deactivate", "flows are found in a project without any");
+  check(findFlows(projectFromTemplate("send-money")!)[0]?.steps.length === 5, "a single-path project has one flow");
+  check(followLinks(mtl, "mtl-06", "4").map((s) => s.screen).join() === "mtl-06,mtl-28,mtl-29", "a new flow follows the links");
+
+  const copy = normalizeProject(JSON.parse(JSON.stringify(mtl)))!;
+  check(JSON.stringify(copy.flows) === JSON.stringify(flows), "flows survive saving, sharing and loading");
+  check(normalizeProject({ ...mtl, flows: "x" })?.flows === undefined, "bad flow data is ignored");
+  const cut = { ...mtl, screens: mtl.screens.filter((s) => s.id !== "mtl-24") };
+  const short = walkFlow(cut, repay);
+  check(short[short.length - 1].screen?.id === "mtl-25", "a flow skips a deleted screen");
+
+  const st = useProjectStore.getState();
+  st.loadProject({ ...mtl, flows: undefined });
+  st.addFlows([repay]);
+  check(useProjectStore.getState().activeFlowId === repay.id, "a new flow is shown at once");
+  st.updateFlow(repay.id, { name: "Pay back" });
+  check(useProjectStore.getState().project.flows?.[0].name === "Pay back", "a flow can be renamed");
+  st.deleteFlow(repay.id);
+  st.undo();
+  check(useProjectStore.getState().project.flows?.length === 1, "undo brings a deleted flow back");
 }
 
 console.log("");

@@ -6,11 +6,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { USSDProject } from "../models/types";
 import type { SimAction } from "../core/simulation";
-import { walkActions, walkSlides } from "../core/walkthrough";
+import { walkActions, walkFlow, walkSlides } from "../core/walkthrough";
 import { downloadBlob, slugify } from "../export/download";
 import { buildVideo } from "../export/video";
 import { videoAssets, type VideoAssets } from "../export/video-assets";
 import { SIZES, drawFrame, timeline, type VideoLook, type VideoSize, type VideoTheme } from "../export/video-frame";
+import { useProjectStore } from "../store/useProjectStore";
+import { FlowPicker } from "./FlowPicker";
 import { DownloadIcon, XIcon } from "./icons";
 
 interface Props {
@@ -57,10 +59,17 @@ export function VideoDialog({ project, actions, onClose }: Props) {
   const [error, setError] = useState("");
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const title = project.title.trim() || "USSD flow";
+  // A session taken in Run is its own path; otherwise a flow is chosen here.
+  const flows = actions ? undefined : project.flows;
+  const activeFlowId = useProjectStore((s) => s.activeFlowId);
+  const [flowId, setFlowId] = useState<string | null>(
+    () => (flows?.find((f) => f.id === activeFlowId) ?? flows?.[0])?.id ?? null
+  );
+  const flow = flows?.find((f) => f.id === flowId);
+  const title = flow?.name.trim() || project.title.trim() || "USSD flow";
   const steps = useMemo(
-    () => (actions ? walkActions(project, actions) : walkSlides(project)),
-    [project, actions]
+    () => (actions ? walkActions(project, actions) : flow ? walkFlow(project, flow) : walkSlides(project)),
+    [project, actions, flow]
   );
   const line = useMemo(() => timeline(steps), [steps]);
   const making = progress !== null;
@@ -107,7 +116,7 @@ export function VideoDialog({ project, actions, onClose }: Props) {
     setProgress(0);
     try {
       const blob = await buildVideo(title, steps, look, setProgress);
-      downloadBlob(blob, `${slugify(project.title)}-${look.size.replace(":", "x")}-${look.theme}.mp4`);
+      downloadBlob(blob, `${slugify(flow ? project.title + " " + flow.name : project.title)}-${look.size.replace(":", "x")}-${look.theme}.mp4`);
     } catch (err) {
       console.error("Video failed:", err);
       setError(err instanceof Error ? err.message : String(err));
@@ -136,6 +145,7 @@ export function VideoDialog({ project, actions, onClose }: Props) {
             <canvas ref={canvasRef} key={look.size} width={Math.round(size.width * PREVIEW[look.size])} height={Math.round(size.height * PREVIEW[look.size])} />
           </div>
           <div className="video-options">
+            <FlowPicker flows={flows} value={flowId} onChange={setFlowId} wholeLabel="Main path" disabled={making} />
             <fieldset disabled={making}>
               <legend>Size</legend>
               {SIZE_OPTIONS.map((o) => (

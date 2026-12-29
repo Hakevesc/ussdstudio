@@ -16,6 +16,7 @@ import type {
   InputType,
   Ratio,
   ScreenActions,
+  ProjectFlow,
   TestCase,
   PaginationOptions,
   USSDInput,
@@ -167,6 +168,14 @@ interface ProjectState {
     >
   ) => void;
 
+  /** The flow shown in Flow, Run and the video, or null for the whole project. */
+  activeFlowId: string | null;
+  setActiveFlow: (id: string | null) => void;
+  /** Adds flows and shows the first of them. */
+  addFlows: (flows: ProjectFlow[]) => void;
+  updateFlow: (id: string, patch: Partial<Omit<ProjectFlow, "id">>) => void;
+  deleteFlow: (id: string) => void;
+
   addTestCase: (t: Omit<TestCase, "id">) => void;
   updateTestCase: (id: string, patch: Partial<Omit<TestCase, "id">>) => void;
   deleteTestCase: (id: string) => void;
@@ -241,6 +250,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       set({
         sharedCopy: false,
         project: fresh,
+        activeFlowId: null,
         currentScreenId: fresh.screens[0].id,
         gridPage: 0,
         mode: "",
@@ -257,6 +267,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       set({
         sharedCopy: false,
         project: cloneProject(p),
+        activeFlowId: null,
         currentScreenId: p.screens[0]?.id ?? "",
         gridPage: 0,
         mode: "",
@@ -889,6 +900,51 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         project.screens[idx].input = next;
         return setProjectDirty({ project }, before);
       });
+    },
+
+    activeFlowId: null,
+    setActiveFlow: (id) => set({ activeFlowId: id }),
+
+    addFlows: (flows) => {
+      if (!flows.length) return;
+      const before = get().project;
+      set((st) =>
+        setProjectDirty(
+          {
+            project: { ...st.project, flows: [...(st.project.flows ?? []), ...flows] },
+            activeFlowId: flows[0].id,
+          },
+          before
+        )
+      );
+    },
+
+    updateFlow: (id, patch) => {
+      const before = get().project;
+      set((st) =>
+        setProjectDirty(
+          {
+            project: {
+              ...st.project,
+              flows: (st.project.flows ?? []).map((f) => (f.id === id ? { ...f, ...patch } : f)),
+            },
+          },
+          before
+        )
+      );
+    },
+
+    deleteFlow: (id) => {
+      const before = get().project;
+      set((st) =>
+        setProjectDirty(
+          {
+            project: { ...st.project, flows: (st.project.flows ?? []).filter((f) => f.id !== id) },
+            activeFlowId: null,
+          },
+          before
+        )
+      );
     },
 
     addTestCase: (t) => {

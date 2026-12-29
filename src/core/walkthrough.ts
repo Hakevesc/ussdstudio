@@ -4,7 +4,8 @@
  * plays. Either the path the slides already tell (each screen's slide answer,
  * see core/slide-answer) or the one somebody just took in the Run view.
  */
-import type { USSDProject, USScreen } from "../models/types";
+import type { ProjectFlow, USSDProject, USScreen } from "../models/types";
+import { flowEnd, flowProject } from "./flows";
 import { optionRoutes, screenById, titleOfScreen } from "./flow-graph";
 import { navOf } from "./nav-codes";
 import { renderedPagesOf, renderedProject } from "./pagination";
@@ -99,8 +100,11 @@ export function walkActions(project: USSDProject, actions: SimAction[]): WalkSte
   return steps;
 }
 
-/** The steps the slides tell: every screen answered with its slide answer. */
-export function walkSlides(project: USSDProject): WalkStep[] {
+/**
+ * The steps the slides tell: every screen answered with its slide answer.
+ * `end` stops the walk on that screen even if it leads further.
+ */
+export function walkSlides(project: USSDProject, end?: string): WalkStep[] {
   const rendered = renderedProject(project);
   const pages = new Map(renderedPagesOf(project).map((p) => [p.id, p]));
   // A walk-through needs answers even when the slides are set to hide them.
@@ -115,7 +119,7 @@ export function walkSlides(project: USSDProject): WalkStep[] {
     if (!page || !authored) break;
 
     let value: string | undefined;
-    if (!seen.has(page.id)) {
+    if (!seen.has(page.id) && authored.id !== end) {
       seen.add(page.id);
       if (authored.input.type !== "none") {
         const repeated = authored.input.matchScreen && session.inputValues[authored.input.matchScreen];
@@ -137,4 +141,9 @@ export function walkSlides(project: USSDProject): WalkStep[] {
     session = taken.next;
   }
   return steps;
+}
+
+/** The steps of one named flow, from dialling to its last screen. */
+export function walkFlow(project: USSDProject, flow: ProjectFlow): WalkStep[] {
+  return walkSlides(flowProject(project, flow), flowEnd(project, flow));
 }

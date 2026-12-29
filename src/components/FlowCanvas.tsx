@@ -27,6 +27,8 @@ import {
 import "@xyflow/react/dist/style.css";
 import type { USSDProject } from "../models/types";
 import { optionRoutes, outboundEdges, titleOfScreen } from "../core/flow-graph";
+import { flowProject, flowSteps } from "../core/flows";
+import { FlowPanel } from "./FlowPanel";
 import { useProjectStore } from "../store/useProjectStore";
 import { OPTION_HANDLE, SUBMIT_HANDLE, applyConnection } from "./flow-connect";
 
@@ -164,15 +166,53 @@ function layoutPositions(project: USSDProject): Map<string, { x: number; y: numb
 
 /** The provider has to sit above the editor so it can use React Flow's hooks. */
 export function FlowCanvas() {
+  const flowId = useProjectStore((s) => (s.project.flows?.some((f) => f.id === s.activeFlowId) ? s.activeFlowId : null));
   return (
-    <ReactFlowProvider>
-      <FlowEditor />
-    </ReactFlowProvider>
+    <div className="flow-view">
+      <FlowPanel />
+      {/* A flow has a layout of its own, so switching starts a fresh canvas. */}
+      <ReactFlowProvider key={flowId ?? "all"}>
+        <FlowEditor flowId={flowId} />
+      </ReactFlowProvider>
+    </div>
   );
 }
 
-function FlowEditor() {
-  const project = useProjectStore((s) => s.project);
+/** Screens of one flow in reading order, a few to a row. */
+const FLOW_COLUMNS = 4;
+
+function flowPositions(ids: string[]): Map<string, { x: number; y: number }> {
+  return new Map(
+    ids.map((id, i) => [
+      id,
+      { x: (i % FLOW_COLUMNS) * (NODE_W + COL_GAP), y: Math.floor(i / FLOW_COLUMNS) * 270 },
+    ])
+  );
+}
+
+function FlowEditor({ flowId }: { flowId: string | null }) {
+  const whole = useProjectStore((s) => s.project);
+  /** The whole project, or only the screens and links one flow uses. */
+  const project = useMemo<USSDProject>(() => {
+    const flow = whole.flows?.find((f) => f.id === flowId);
+    if (!flow) return whole;
+    const steps = flowSteps(whole, flow);
+    const own = flowProject(whole, flow);
+    const screens = steps.map((step, i) => {
+      const next = steps[i + 1]?.screen;
+      const screen = own.screens.find((s) => s.id === step.screen)!;
+      return {
+        ...screen,
+        onSubmit: screen.onSubmit === next ? next : undefined,
+        onInvalid: undefined,
+        lines: screen.lines.map((l, n) => {
+          const taken = next && optionRoutes(screen).some((r) => r.lineIndex === n && String(r.number) === screen.slideAnswer);
+          return taken ? l : { ...l, target: undefined };
+        }),
+      };
+    });
+    return { ...own, screens };
+  }, [whole, flowId]);
   const currentScreenId = useProjectStore((s) => s.currentScreenId);
   const selectedLine = useProjectStore((s) => s.selectedLine);
   const selectScreen = useProjectStore((s) => s.selectScreen);
@@ -188,10 +228,11 @@ function FlowEditor() {
 
   // Rebuild nodes from the project, keeping any position the user has dragged.
   useEffect(() => {
-    const fallback = layoutPositions(project);
+    const fallback = flowId ? flowPositions(project.screens.map((s) => s.id)) : layoutPositions(project);
     const entryId = project.screens.find((s) => !s.isContinuation)?.id;
     setNodes((previous) => {
-      const kept = new Map(previous.map((n) => [n.id, n.position] as const));
+      // Editing a flow's steps lays it out again; the whole project stays put.
+      const kept = new Map(flowId ? [] : previous.map((n) => [n.id, n.position] as const));
       return project.screens.map((screen): ScreenNode => {
         const routes = optionRoutes(screen);
         return {
@@ -223,7 +264,7 @@ function FlowEditor() {
         };
       });
     });
-  }, [project, currentScreenId, selectedLine, selectLine, setNodes]);
+  }, [project, flowId, currentScreenId, selectedLine, selectLine, setNodes]);
 
   // Each option renders its own handle, so the set of handles changes whenever
   // options are added, removed or re-ordered. Without this, React Flow keeps
@@ -307,6 +348,9 @@ function FlowEditor() {
         onNodesChange={onNodesChange}
         onConnect={onConnect}
         onEdgesDelete={onEdgesDelete}
+        // The links here are the flow's own, set in its list of steps.
+        nodesConnectable={!flowId}
+        deleteKeyCode={flowId ? null : ["Backspace", "Delete"]}
         isValidConnection={(c) => c.source !== c.target}
         // Generous snap distance: releasing anywhere over a screen should
         // route to it, rather than demanding a hit on a small dot.
@@ -324,8 +368,9 @@ function FlowEditor() {
         <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
         <Controls showInteractive={false} />
         <div className="flow-hint">
-          Drag a number's dot onto another screen to route it. Select a link and press Delete to
-          remove it.
+          {flowId
+            ? "Change this flow's steps in the list on the left. Double-click a screen to edit it."
+            : "Drag a number's dot onto another screen to route it. Select a link and press Delete to remove it."}
         </div>
       </ReactFlow>
     </div>

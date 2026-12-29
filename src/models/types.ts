@@ -249,6 +249,21 @@ export interface TestCase {
   expectedError?: string;
 }
 
+/** One screen of a flow, and the answer given on it. */
+export interface FlowStep {
+  /** Id of the screen. */
+  screen: string;
+  /** Option number on a menu, or the entry typed on a question. */
+  answer?: string;
+}
+
+/** A named process through the project's screens (see core/flows). */
+export interface ProjectFlow {
+  id: string;
+  name: string;
+  steps: FlowStep[];
+}
+
 export interface USSDProject {
   id: string;
   version: typeof PROJECT_FORMAT_VERSION;
@@ -258,6 +273,8 @@ export interface USSDProject {
   settings: ProjectSettings;
   /** Automated test cases (Phase 4 QA). */
   testCases?: TestCase[];
+  /** The separate processes this menu offers. */
+  flows?: ProjectFlow[];
   /** Local metadata (used for sorting the saved-project list). */
   updatedAt?: string;
 }
@@ -523,6 +540,21 @@ function mergeStoredContinuations(screens: USScreen[]): USScreen[] {
   return out;
 }
 
+function normalizeFlows(raw: unknown): ProjectFlow[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const flows = raw.map((f): ProjectFlow => {
+    const flow = (f && typeof f === "object" ? f : {}) as Partial<ProjectFlow>;
+    return {
+      id: typeof flow.id === "string" && flow.id ? flow.id : newId(),
+      name: typeof flow.name === "string" && flow.name.trim() ? flow.name : "Untitled flow",
+      steps: (Array.isArray(flow.steps) ? flow.steps : [])
+        .filter((s): s is FlowStep => !!s && typeof s.screen === "string" && s.screen !== "")
+        .map((s) => (typeof s.answer === "string" && s.answer ? { screen: s.screen, answer: s.answer } : { screen: s.screen })),
+    };
+  });
+  return flows.length ? flows : undefined;
+}
+
 /**
  * Validate + normalise raw JSON into a USSDProject. Accepts v1 (migrates:
  * string input → typed input), v2 (folds stored pagination pages back into
@@ -538,6 +570,7 @@ export function normalizeProject(raw: unknown): USSDProject | null {
     screens?: unknown;
     settings?: unknown;
     testCases?: unknown;
+    flows?: unknown;
     updatedAt?: unknown;
   };
   if (r.type !== PROJECT_TYPE) return null;
@@ -570,6 +603,7 @@ export function normalizeProject(raw: unknown): USSDProject | null {
     screens,
     settings: normalizeSettings(r.settings),
     testCases,
+    flows: normalizeFlows(r.flows),
     updatedAt: typeof r.updatedAt === "string" ? r.updatedAt : new Date().toISOString(),
   };
 }
