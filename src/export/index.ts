@@ -14,7 +14,6 @@ import { exportPng } from "./png";
 import { exportPdf } from "./pdf";
 import { exportPpt } from "./ppt";
 import { exportWord } from "./word";
-import { exportVideo } from "./video";
 import { fullSpecHtml, sectionHtml, testsHtml } from "./spec-html";
 import { buildSpecPdf } from "./spec-pdf";
 
@@ -79,10 +78,7 @@ export function isExportBusy(): boolean {
   return busy;
 }
 
-export async function exportCurrentProject(
-  format: ExportFormat,
-  onProgress?: (done: number) => void
-): Promise<void> {
+export async function exportCurrentProject(format: ExportFormat): Promise<void> {
   if (busy) return;
   busy = true;
   try {
@@ -105,7 +101,7 @@ export async function exportCurrentProject(
         await exportWord(project);
         break;
       case "video":
-        await exportVideo(project, onProgress);
+        // Its size and background are chosen first: see components/VideoDialog.
         break;
 
       case "spec-html":

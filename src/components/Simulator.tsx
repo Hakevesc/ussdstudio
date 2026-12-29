@@ -23,7 +23,8 @@ import { renderedProject } from "../core/pagination";
 import { useProjectStore } from "../store/useProjectStore";
 import { displayLines } from "../core/ussd-engine";
 import { presetById } from "../core/input-presets";
-import { exportVideo } from "../export/video";
+import { VideoDialog } from "./VideoDialog";
+import { createPortal } from "react-dom";
 import { useReplyKeys } from "./use-reply-keys";
 import { PhoneClassic } from "./PhoneClassic";
 import { PhoneSmart } from "./PhoneSmart";
@@ -194,7 +195,7 @@ export function Simulator({ mobile = false }: { mobile?: boolean } = {}) {
   const [recorded, setRecorded] = useState<string[]>([]);
   // Everything done since the session started, so it can be saved as a video.
   const [trail, setTrail] = useState<SimAction[]>([]);
-  const [videoDone, setVideoDone] = useState<number | null>(null);
+  const [videoOpen, setVideoOpen] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
 
   const current = session.currentScreenId ? screenById(project, session.currentScreenId) : undefined;
@@ -257,18 +258,6 @@ export function Simulator({ mobile = false }: { mobile?: boolean } = {}) {
     setTrail([]);
   };
 
-  const saveVideo = async () => {
-    setVideoDone(0);
-    try {
-      await exportVideo(authored, setVideoDone, trail);
-    } catch (err) {
-      console.error("Video failed:", err);
-      alert("The video could not be made: " + (err instanceof Error ? err.message : String(err)));
-    } finally {
-      setVideoDone(null);
-    }
-  };
-
   const addManualTest = () => {
     const inputs = seqText.split(/[\s,]+/).filter(Boolean);
     if (!inputs.length) return;
@@ -311,6 +300,11 @@ export function Simulator({ mobile = false }: { mobile?: boolean } = {}) {
 
   return (
     <div className={"simulator" + (mobile ? " sim-mobile" : "")}>
+      {videoOpen &&
+        createPortal(
+          <VideoDialog project={authored} actions={trail} onClose={() => setVideoOpen(false)} />,
+          document.body
+        )}
       <div className="sim-top-bar">
         {!mobile && (
         <div className="sim-header-box sim-header-left">
@@ -508,12 +502,11 @@ export function Simulator({ mobile = false }: { mobile?: boolean } = {}) {
           {trail.length > 0 && (
             <button
               className="sim-save-video"
-              disabled={videoDone !== null}
               title="Save the steps you just took as an MP4 video"
-              onClick={() => void saveVideo()}
+              onClick={() => setVideoOpen(true)}
             >
               <DownloadIcon size={14} />
-              {videoDone === null ? "Save these steps as a video" : `Making the video… ${Math.round(videoDone * 100)}%`}
+              Save these steps as a video
             </button>
           )}
         </div>

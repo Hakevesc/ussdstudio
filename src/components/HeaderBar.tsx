@@ -16,6 +16,7 @@ import { readPptxSlides } from "../import/pptx-reader";
 import { journeyFromSlides } from "../import/pptx-journey";
 import { TEMPLATES, projectFromTemplate } from "../templates";
 import { ImportReview } from "./ImportReview";
+import { VideoDialog } from "./VideoDialog";
 import { type ViewMode, useProjectStore } from "../store/useProjectStore";
 import {
   CheckIcon,
@@ -70,8 +71,7 @@ export function HeaderBar() {
   const [openSavedSubmenu, setOpenSavedSubmenu] = useState(false);
   const [dlOpen, setDlOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  /** Share of a video made so far, while one is being made. */
-  const [progress, setProgress] = useState<number | null>(null);
+  const [videoOpen, setVideoOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const fileMenuRef = useRef<HTMLDivElement>(null);
   const dlMenuRef = useRef<HTMLDivElement>(null);
@@ -80,15 +80,18 @@ export function HeaderBar() {
 
   const runExport = async (format: ExportFormat) => {
     setDlOpen(false);
+    if (format === "video") {
+      setVideoOpen(true);
+      return;
+    }
     setBusy(true);
     try {
-      await exportCurrentProject(format, setProgress);
+      await exportCurrentProject(format);
     } catch (err) {
       console.error("Export failed:", err);
       alert("Export failed: " + (err instanceof Error ? err.message : String(err)));
     } finally {
       setBusy(false);
-      setProgress(null);
     }
   };
 
@@ -374,7 +377,7 @@ export function HeaderBar() {
             }}
           >
             <DownloadIcon size={14} />
-            {progress === null ? "Download" : `Video ${Math.round(progress * 100)}%`}
+            Download
             <ChevronDownIcon size={12} />
           </button>
           {dlOpen && (
@@ -476,6 +479,8 @@ export function HeaderBar() {
           ))}
         </div>
       </div>
+      {videoOpen &&
+        createPortal(<VideoDialog project={project} onClose={() => setVideoOpen(false)} />, document.body)}
       {review &&
         createPortal(
           <ImportReview
